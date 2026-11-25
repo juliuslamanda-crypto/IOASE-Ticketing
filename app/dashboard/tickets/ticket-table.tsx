@@ -1,5 +1,6 @@
 
 "use client";
+
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -39,12 +40,6 @@ const statuses: Record<string, { label: string; style: string }> = {
 export default function TicketTable({ tickets }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
-  const [productFilter, setProductFilter] = useState("all");
-
-  const products = useMemo(
-    () => [...new Set(tickets.map((ticket) => ticket.product_name))],
-    [tickets]
-  );
 
   const filteredTickets = useMemo(() => {
     return tickets.filter((ticket) => {
@@ -53,18 +48,14 @@ export default function TicketTable({ tickets }: Props) {
       const matchesSearch =
         ticket.ticket_number.toLowerCase().includes(keyword) ||
         ticket.subject.toLowerCase().includes(keyword) ||
-        ticket.client_name.toLowerCase().includes(keyword);
+        ticket.creator_name.toLowerCase().includes(keyword);
 
       const matchesStatus =
         statusFilter === "all" || ticket.status === statusFilter;
 
-      const matchesProduct =
-        productFilter === "all" ||
-        ticket.product_name === productFilter;
-
-      return matchesSearch && matchesStatus && matchesProduct;
+      return matchesSearch && matchesStatus;
     });
-  }, [tickets, search, statusFilter, productFilter]);
+  }, [tickets, search, statusFilter]);
 
   const formatDate = (date: string) =>
     new Intl.DateTimeFormat("id-ID", {
@@ -75,10 +66,8 @@ export default function TicketTable({ tickets }: Props) {
 
   return (
     <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-
       {/* FILTER */}
       <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
-
         <div>
           <h2 className="font-bold text-slate-800">
             Daftar Tiket
@@ -89,7 +78,6 @@ export default function TicketTable({ tickets }: Props) {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
-
           <div className="relative">
             <Search
               size={17}
@@ -100,7 +88,7 @@ export default function TicketTable({ tickets }: Props) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nomor tiket, perihal, klien..."
+              placeholder="Cari nomor tiket, perihal, pembuat..."
               className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-blue-500 sm:w-72"
             />
           </div>
@@ -124,19 +112,6 @@ export default function TicketTable({ tickets }: Props) {
               ))}
             </select>
           </div>
-
-          <select
-            value={productFilter}
-            onChange={(e) => setProductFilter(e.target.value)}
-            className="rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500"
-          >
-            <option value="all">Semua Produk</option>
-            {products.map((product) => (
-              <option key={product} value={product}>
-                {product}
-              </option>
-            ))}
-          </select>
         </div>
       </div>
 
@@ -160,9 +135,8 @@ export default function TicketTable({ tickets }: Props) {
               <tr>
                 <th className="px-5 py-4">Nomor Tiket</th>
                 <th className="px-5 py-4">Perihal</th>
-                <th className="px-5 py-4">Klien</th>
-                <th className="px-5 py-4">Produk</th>
-                <th className="px-5 py-4">Helpdesk</th>
+                <th className="px-5 py-4">Pembuat Tiket</th>
+                <th className="px-5 py-4">Petugas Penanganan</th>
                 <th className="px-5 py-4">Status</th>
                 <th className="px-5 py-4">Tanggal</th>
               </tr>
@@ -178,30 +152,26 @@ export default function TicketTable({ tickets }: Props) {
                 return (
                   <tr key={ticket.id} className="hover:bg-slate-50">
                     <td className="whitespace-nowrap px-5 py-4 font-semibold text-blue-700">
-  <Link
-    href={`/dashboard/tickets/${ticket.id}`}
-    className="hover:underline"
-  >
-    {ticket.ticket_number}
-  </Link>
-</td>
+                      <Link
+                        href={`/dashboard/tickets/${ticket.id}`}
+                        className="hover:underline"
+                      >
+                        {ticket.ticket_number}
+                      </Link>
+                    </td>
 
                     <td className="max-w-52 px-5 py-4 font-medium text-slate-700">
                       <p className="truncate">{ticket.subject}</p>
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                      {ticket.client_name}
+                      {ticket.creator_name}
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                      {ticket.product_name}
-                    </td>
-
-                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                      {ticket.helpdesk_name ?? (
+                      {ticket.handler_name ?? (
                         <span className="text-slate-400">
-                          Belum ditugaskan
+                          Belum diambil
                         </span>
                       )}
                     </td>

@@ -3,27 +3,19 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { UserRound, ClipboardCheck, LoaderCircle } from "lucide-react";
+import { ClipboardCheck, LoaderCircle } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
-type HelpdeskOption = {
-  id: string;
-  full_name: string;
-};
-
 type AssignTicketFormProps = {
   ticketId: string;
-  helpdesks: HelpdeskOption[];
 };
 
 export default function AssignTicketForm({
   ticketId,
-  helpdesks,
 }: AssignTicketFormProps) {
   const router = useRouter();
 
-  const [helpdeskId, setHelpdeskId] = useState("");
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -34,20 +26,23 @@ export default function AssignTicketForm({
 
     setErrorMessage("");
     setSuccessMessage("");
-
-    if (!helpdeskId) {
-      setErrorMessage("Silakan pilih petugas Helpdesk terlebih dahulu.");
-      return;
-    }
-
     setLoading(true);
 
     try {
       const supabase = createClient();
 
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError || !user) {
+        throw new Error("Sesi login tidak ditemukan. Silakan login kembali.");
+      }
+
       const { error } = await supabase.rpc("assign_ticket", {
         p_ticket_id: ticketId,
-        p_helpdesk_id: helpdeskId,
+        p_helpdesk_id: user.id,
         p_assignment_note: note.trim() || null,
       });
 
@@ -55,18 +50,15 @@ export default function AssignTicketForm({
         throw new Error(error.message);
       }
 
-      setSuccessMessage("Tiket berhasil ditugaskan kepada Helpdesk.");
-
-      setHelpdeskId("");
+      setSuccessMessage("Tiket berhasil diambil dan ditugaskan kepada Anda.");
       setNote("");
 
-      // Memuat ulang data tiket dari Supabase
       router.refresh();
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Terjadi kesalahan saat menugaskan tiket."
+          : "Terjadi kesalahan saat mengambil tiket."
       );
     } finally {
       setLoading(false);
@@ -82,124 +74,80 @@ export default function AssignTicketForm({
 
         <div>
           <h2 className="font-bold text-slate-800">
-            Penugasan Helpdesk
+            Ambil Tiket
           </h2>
           <p className="mt-1 text-xs text-slate-500">
-            Pilih petugas yang akan menangani pengaduan ini.
+            Ambil tiket ini untuk mulai melakukan penanganan.
           </p>
         </div>
       </div>
 
-      {helpdesks.length === 0 ? (
-        <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-700">
-          Belum ada akun Helpdesk aktif yang tersedia untuk penugasan.
+      <form onSubmit={handleAssign} className="mt-6 space-y-5">
+        <div>
+          <label
+            htmlFor="assignment-note"
+            className="mb-2 block text-sm font-semibold text-slate-700"
+          >
+            Catatan Pengambilan
+            <span className="ml-2 font-normal text-slate-400">
+              (Opsional)
+            </span>
+          </label>
+
+          <textarea
+            id="assignment-note"
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            disabled={loading}
+            rows={3}
+            maxLength={1000}
+            placeholder="Tambahkan catatan jika diperlukan..."
+            className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:opacity-60"
+          />
+
+          <p className="mt-1 text-right text-xs text-slate-400">
+            {note.length}/1000 karakter
+          </p>
         </div>
-      ) : (
-        <form onSubmit={handleAssign} className="mt-6 space-y-5">
 
-          {/* PILIH HELPDESK */}
-          <div>
-            <label
-              htmlFor="helpdesk"
-              className="mb-2 block text-sm font-semibold text-slate-700"
-            >
-              Petugas Helpdesk
-            </label>
-
-            <div className="relative">
-              <UserRound
-                size={18}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-
-              <select
-                id="helpdesk"
-                value={helpdeskId}
-                onChange={(event) => setHelpdeskId(event.target.value)}
-                disabled={loading}
-                required
-                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-3 pl-10 pr-4 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:opacity-60"
-              >
-                <option value="">Pilih Helpdesk</option>
-
-                {helpdesks.map((helpdesk) => (
-                  <option key={helpdesk.id} value={helpdesk.id}>
-                    {helpdesk.full_name}
-                  </option>
-                ))}
-              </select>
-            </div>
+        {errorMessage && (
+          <div
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
+          >
+            {errorMessage}
           </div>
+        )}
 
-          {/* CATATAN PENUGASAN */}
-          <div>
-            <label
-              htmlFor="assignment-note"
-              className="mb-2 block text-sm font-semibold text-slate-700"
-            >
-              Catatan Penugasan
-              <span className="ml-2 font-normal text-slate-400">
-                (Opsional)
-              </span>
-            </label>
-
-            <textarea
-              id="assignment-note"
-              value={note}
-              onChange={(event) => setNote(event.target.value)}
-              disabled={loading}
-              rows={3}
-              maxLength={1000}
-              placeholder="Tambahkan catatan untuk petugas Helpdesk..."
-              className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:opacity-60"
-            />
-
-            <p className="mt-1 text-right text-xs text-slate-400">
-              {note.length}/1000 karakter
-            </p>
+        {successMessage && (
+          <div
+            role="status"
+            className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700"
+          >
+            {successMessage}
           </div>
+        )}
 
-          {/* NOTIFIKASI */}
-          {errorMessage && (
-            <div
-              role="alert"
-              className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700"
-            >
-              {errorMessage}
-            </div>
-          )}
-
-          {successMessage && (
-            <div
-              role="status"
-              className="rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700"
-            >
-              {successMessage}
-            </div>
-          )}
-
-          {/* TOMBOL ASSIGN */}
-          <div className="flex justify-end">
-            <button
-              type="submit"
-              disabled={loading || helpdesks.length === 0}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#102C46] px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60"
-            >
-              {loading ? (
-                <>
-                  <LoaderCircle size={17} className="animate-spin" />
-                  Memproses...
-                </>
-              ) : (
-                <>
-                  <ClipboardCheck size={17} />
-                  Assign Tiket
-                </>
-              )}
-            </button>
-          </div>
-        </form>
-      )}
+        <div className="flex justify-end">
+          <button
+            type="submit"
+            disabled={loading}
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#102C46] px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            {loading ? (
+              <>
+                <LoaderCircle size={17} className="animate-spin" />
+                Memproses...
+              </>
+            ) : (
+              <>
+                <ClipboardCheck size={17} />
+                Ambil Tiket
+              </>
+            )}
+          </button>
+        </div>
+      </form>
     </section>
   );
 }

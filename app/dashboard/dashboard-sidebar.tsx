@@ -1,0 +1,170 @@
+
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import {
+  LayoutDashboard,
+  Ticket,
+  ClipboardList,
+  ArrowLeftRight,
+  Users,
+  LogOut,
+} from "lucide-react";
+
+import { signOutAction } from "./actions";
+
+type DashboardSidebarProps = {
+  role: string;
+};
+
+const managementNavigation = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Daftar Tiket",
+    href: "/dashboard/tickets",
+    icon: Ticket,
+  },
+  {
+    label: "Riwayat Transfer",
+    href: "/dashboard/transfers",
+    icon: ArrowLeftRight,
+  },
+  {
+    label: "Manajemen Pegawai",
+    href: "/dashboard/employees",
+    icon: Users,
+  },
+];
+
+const directorNavigation = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Daftar Tiket",
+    href: "/dashboard/tickets",
+    icon: Ticket,
+  },
+];
+
+const employeeNavigation = [
+  {
+    label: "Dashboard",
+    href: "/dashboard",
+    icon: LayoutDashboard,
+  },
+  {
+    label: "Daftar Tiket",
+    href: "/dashboard/tickets",
+    icon: Ticket,
+  },
+  {
+    label: "Tiket Saya",
+    href: "/dashboard/my-tickets",
+    icon: Ticket,
+  },
+  {
+    label: "Buat Tiket",
+    href: "/dashboard/tickets/new",
+    icon: ClipboardList,
+  },
+];
+
+const roleLabels: Record<string, string> = {
+  super_admin: "Super Admin",
+  direktur: "Direktur",
+  manager: "Manager",
+  staff: "Staff",
+};
+
+export default function DashboardSidebar({
+  role,
+}: DashboardSidebarProps) {
+  const pathname = usePathname();
+
+  const navigation =
+    role === "super_admin"
+      ? managementNavigation
+      : role === "direktur"
+        ? directorNavigation
+        : ["manager", "staff"].includes(role)
+          ? employeeNavigation
+          : [];
+
+  const roleLabel = roleLabels[role] ?? "Pengguna";
+
+  return (
+    <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
+      <div className="border-b border-slate-200 px-6 py-6">
+        <h1 className="text-xl font-bold text-blue-700">
+          OASE Ticketing
+        </h1>
+        <p className="mt-1 text-xs text-slate-400">
+          Management System
+        </p>
+      </div>
+
+      <div className="px-4 py-5">
+        <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
+          Menu Utama
+        </p>
+
+        <nav className="space-y-1">
+          {navigation.map((item) => {
+            const active =
+              pathname === item.href ||
+              (item.href !== "/dashboard" &&
+                pathname.startsWith(`${item.href}/`));
+
+            const Icon = item.icon;
+
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`flex items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium transition ${
+                  active
+                    ? "bg-blue-50 text-blue-700"
+                    : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                }`}
+              >
+                <Icon size={18} />
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+
+      <div className="mt-auto border-t border-slate-200 p-5">
+        <p className="text-xs text-slate-400">
+          Masuk sebagai
+        </p>
+        <p className="mt-1 text-sm font-semibold capitalize text-slate-700">
+          {roleLabel}
+        </p>
+
+        <form action={signOutAction} className="mt-4">
+          <button
+            type="submit"
+            className="flex w-full items-center gap-3 rounded-lg px-3 py-3 text-sm font-medium text-slate-600 transition hover:bg-red-50 hover:text-red-600"
+          >
+            <LogOut size={18} />
+            Logout
+          </button>
+        </form>
+
+        <p className="mt-3 text-xs text-slate-400">
+          © 2026 PT Informatics OASE
+        </p>
+      </div>
+    </aside>
+  );
+}

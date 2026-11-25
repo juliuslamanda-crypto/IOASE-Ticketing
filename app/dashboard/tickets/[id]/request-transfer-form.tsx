@@ -7,17 +7,24 @@ import { ArrowRightLeft, LoaderCircle } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
+type HandlerOption = {
+  id: string;
+  full_name: string;
+  role: string;
+};
+
 type Props = {
   ticketId: string;
-  hasPendingRequest: boolean;
+  handlers: HandlerOption[];
 };
 
 export default function RequestTransferForm({
   ticketId,
-  hasPendingRequest,
+  handlers,
 }: Props) {
   const router = useRouter();
 
+  const [selectedHandlerId, setSelectedHandlerId] = useState("");
   const [reason, setReason] = useState("");
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
@@ -29,10 +36,13 @@ export default function RequestTransferForm({
     setErrorMessage("");
     setSuccessMessage("");
 
-    const trimmedReason = reason.trim();
+    if (!selectedHandlerId) {
+      setErrorMessage("Pilih petugas tujuan transfer.");
+      return;
+    }
 
-    if (!trimmedReason) {
-      setErrorMessage("Alasan transfer wajib diisi.");
+    if (reason.trim().length < 5) {
+      setErrorMessage("Alasan transfer minimal 5 karakter.");
       return;
     }
 
@@ -41,22 +51,18 @@ export default function RequestTransferForm({
     try {
       const supabase = createClient();
 
-      const { data, error } = await supabase.rpc(
-        "request_ticket_transfer",
-        {
-          p_ticket_id: ticketId,
-          p_reason: trimmedReason,
-        }
-      );
+      const { error } = await supabase.rpc("transfer_ticket", {
+        p_ticket_id: ticketId,
+        p_new_helpdesk_id: selectedHandlerId,
+        p_transfer_note: reason.trim(),
+      });
 
       if (error) {
         throw new Error(error.message);
       }
 
-      setSuccessMessage(
-        `Permintaan transfer berhasil diajukan. ID: ${data}`
-      );
-
+      setSuccessMessage("Tiket berhasil dialihkan kepada petugas tujuan.");
+      setSelectedHandlerId("");
       setReason("");
 
       router.refresh();
@@ -64,35 +70,12 @@ export default function RequestTransferForm({
       setErrorMessage(
         error instanceof Error
           ? error.message
-          : "Gagal mengajukan transfer tiket."
+          : "Gagal melakukan transfer tiket."
       );
     } finally {
       setLoading(false);
     }
   };
-
-  if (hasPendingRequest) {
-    return (
-      <section className="rounded-2xl border border-amber-200 bg-amber-50 p-6">
-        <div className="flex items-center gap-3">
-          <div className="rounded-xl bg-amber-100 p-3 text-amber-700">
-            <ArrowRightLeft size={21} />
-          </div>
-
-          <div>
-            <h2 className="font-bold text-amber-900">
-              Permintaan Transfer Sedang Diproses
-            </h2>
-
-            <p className="mt-1 text-sm text-amber-700">
-              Permintaan transfer tiket ini sudah dikirim kepada Admin.
-              Petugas saat ini tetap bertanggung jawab sampai keputusan diberikan.
-            </p>
-          </div>
-        </div>
-      </section>
-    );
-  }
 
   return (
     <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -103,16 +86,47 @@ export default function RequestTransferForm({
 
         <div>
           <h2 className="font-bold text-slate-800">
-            Ajukan Transfer Tiket
+            Transfer Penanganan Tiket
           </h2>
-
           <p className="mt-1 text-xs text-slate-500">
-            Ajukan perpindahan penanganan kepada Admin.
+            Alihkan penanganan tiket secara langsung kepada petugas Divisi Teknik lainnya.
           </p>
         </div>
       </div>
 
       <form onSubmit={handleSubmit} className="mt-6 space-y-5">
+        <div>
+          <label
+            htmlFor="transfer-handler"
+            className="mb-2 block text-sm font-semibold text-slate-700"
+          >
+            Petugas Tujuan
+          </label>
+
+          <select
+            id="transfer-handler"
+            value={selectedHandlerId}
+            onChange={(event) => setSelectedHandlerId(event.target.value)}
+            disabled={loading || handlers.length === 0}
+            required
+            className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:opacity-60"
+          >
+            <option value="">Pilih petugas tujuan</option>
+            {handlers.map((handler) => (
+              <option key={handler.id} value={handler.id}>
+                {handler.full_name} (
+                {handler.role === "manager" ? "Manager" : "Staff"})
+              </option>
+            ))}
+          </select>
+
+          {handlers.length === 0 && (
+            <p className="mt-2 text-xs text-amber-600">
+              Tidak ada petugas lain yang tersedia sebagai tujuan transfer.
+            </p>
+          )}
+        </div>
+
         <div>
           <label
             htmlFor="transfer-reason"
@@ -130,7 +144,7 @@ export default function RequestTransferForm({
             minLength={5}
             maxLength={1000}
             rows={4}
-            placeholder="Jelaskan alasan mengapa tiket perlu dialihkan ke Helpdesk lain..."
+            placeholder="Jelaskan alasan pengalihan penanganan tiket..."
             className="w-full resize-y rounded-xl border border-slate-200 px-4 py-3 text-sm text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-50 disabled:opacity-60"
           />
 
@@ -160,18 +174,23 @@ export default function RequestTransferForm({
         <div className="flex justify-end">
           <button
             type="submit"
-            disabled={loading || reason.trim().length < 5}
+            disabled={
+              loading ||
+              handlers.length === 0 ||
+              !selectedHandlerId ||
+              reason.trim().length < 5
+            }
             className="inline-flex items-center gap-2 rounded-xl bg-[#102C46] px-6 py-3 text-sm font-semibold text-white transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60"
           >
             {loading ? (
               <>
                 <LoaderCircle size={17} className="animate-spin" />
-                Mengirim...
+                Memproses...
               </>
             ) : (
               <>
                 <ArrowRightLeft size={17} />
-                Ajukan Transfer
+                Transfer Tiket
               </>
             )}
           </button>

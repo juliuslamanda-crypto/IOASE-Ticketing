@@ -1,0 +1,210 @@
+
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { randomBytes } from "crypto";
+
+type CreateEmployeeResult = {
+  success: boolean;
+  message: string;
+  temporaryPassword?: string;
+};
+
+const allowedRoles = [
+  "super_admin",
+  "direktur",
+  "manager",
+  "staff",
+] as const;
+
+export async function createEmployeeAction(
+  formData: FormData
+): Promise<CreateEmployeeResult> {
+  try {
+    // 1. Memastikan pengguna adalah Super Admin aktif.
+    const supabase = await createClient();
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return {
+        success: false,
+        message: "Sesi login tidak ditemukan.",
+      };
+    }
+
+    const { data: currentProfile, error: profileError } =
+      await supabase
+        .from("profiles")
+        .select("role, is_active")
+        .eq("id", user.id)
+        .maybeSingle();
+
+    if (
+      profileError ||
+      !currentProfile ||
+      !currentProfile.is_active ||
+      currentProfile.role !== "super_admin"
+    ) {
+      return {
+        success: false,
+        message: "Kamu tidak memiliki akses untuk membuat akun pegawai.",
+      };
+    }
+
+    // 2. Mengambil dan memvalidasi data formulir.
+    const fullName = String(formData.get("full_name") ?? "").trim();
+    const email = String(formData.get("email") ?? "")
+      .trim()
+      .toLowerCase();
+    const role = String(formData.get("role") ?? "");
+    const selectedDivisionId = String(
+      formData.get("division_id") ?? ""
+    ).trim();
+    const employeeNumber = String(
+      formData.get("employee_number") ?? ""
+    ).trim();
+    const position = String(formData.get("position") ?? "").trim();
+    const address = String(formData.get("address") ?? "").trim();
+
+    if (!fullName || !email || !role) {
+      return {
+        success: false,
+        message: "Nama, email, dan peran wajib diisi.",
+      };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return {
+        success: false,
+        message: "Format email tidak valid.",
+      };
+    }
+
+    if (!allowedRoles.includes(role as (typeof allowedRoles)[number])) {
+      return {
+        success: false,
+        message: "Peran pegawai tidak valid.",
+      };
+    }
+
+    // 3. Menentukan unit kerja berdasarkan peran.
+    const admin = createAdminClient();
+    let divisionId: string | null = null;
+
+    if (role === "direktur") {
+      const { data: directorDivision, error } = await admin
+        .from("divisions")
+        .select("id")
+        .eq("division_name", "Direksi")
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (error || !directorDivision) {
+        return {
+          success: false,
+          message: "Divisi Direksi tidak ditemukan atau tidak aktif.",
+        };
+      }
+
+      divisionId = directorDivision.id;
+    }
+
+    if (role === "manager" || role === "staff") {
+      if (!selectedDivisionId) {
+        return {
+          success: false,
+          message: "Unit kerja wajib dipilih.",
+        };
+      }
+
+      const { data: division, error } = await admin
+        .from("divisions")
+        .select("id, division_name")
+        .eq("id", selectedDivisionId)
+        .eq("is_active", true)
+        .maybeSingle();
+
+      if (error || !division) {
+        return {
+          success: false,
+          message: "Unit kerja tidak ditemukan atau tidak aktif.",
+        };
+      }
+
+      if (division.division_name === "Direksi") {
+        return {
+          success: false,
+          message: "Manager dan Staff tidak dapat ditempatkan di Direksi.",
+        };
+      }
+
+      divisionId = division.id;
+    }
+
+    // Super Admin tidak memiliki unit kerja.
+    if (role === "super_admin") {
+      divisionId = null;
+    }
+
+    // 4. Membuat password sementara secara acak.
+    const temporaryPassword = randomBytes(18).toString("base64url");
+
+    // 5. Membuat akun Supabase Authentication.
+    const { data: authData, error: authError } =
+      await admin.auth.admin.createUser({
+        email,
+        password: temporaryPassword,
+        email_confirm: true,
+      });
+
+    if (authError || !authData.user) {
+      return {
+        success: false,
+        message: authError?.message ?? "Gagal membuat akun pegawai.",
+      };
+    }
+
+    // 6. Menyimpan profil pegawai.
+    const { error: insertError } = await admin
+      .from("profiles")
+      .insert({
+        id: authData.user.id,
+        full_name: fullName,
+        role,
+        is_active: true,
+        must_change_password: true,
+        created_by_user_id: user.id,
+        division_id: divisionId,
+        employee_number: employeeNumber || null,
+        position: position || null,
+        address: address || null,
+      });
+
+    // Jika profil gagal dibuat, hapus akun Auth agar tidak yatim.
+    if (insertError) {
+      await admin.auth.admin.deleteUser(authData.user.id);
+
+      return {
+        success: false,
+        message: `Gagal menyimpan profil pegawai: ${insertError.message}`,
+      };
+    }
+
+    return {
+      success: true,
+      message: "Akun pegawai berhasil dibuat.",
+      temporaryPassword,
+    };
+  } catch (error) {
+    console.error("Create employee error:", error);
+
+    return {
+      success: false,
+      message: "Terjadi kesalahan saat membuat akun pegawai.",
+    };
+  }
+}

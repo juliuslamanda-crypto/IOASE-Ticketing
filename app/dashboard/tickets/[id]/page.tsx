@@ -1,26 +1,26 @@
-import RequestTransferForm from "./request-transfer-form";
-import AssignTicketForm from "./assign-ticket-form";
-import TicketHandlingPanel from "./ticket-handling-panel";
+
 import Link from "next/link";
 import { Suspense } from "react";
 import { connection } from "next/server";
 import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
-  Building2,
-  Package,
   UserRound,
   Calendar,
   ClipboardList,
   Clock,
+  ArrowRightLeft,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
+import AssignTicketForm from "./assign-ticket-form";
+import RequestTransferForm from "./request-transfer-form";
+import TicketHandlingPanel from "./ticket-handling-panel";
 
-const statusConfig: Record<
-  string,
-  { label: string; style: string }
-> = {
+const TECHNICAL_DIVISION =
+  "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
+
+const statusConfig: Record<string, { label: string; style: string }> = {
   new: {
     label: "Baru",
     style: "bg-blue-50 text-blue-700",
@@ -41,6 +41,13 @@ const statusConfig: Record<
     label: "Ditutup",
     style: "bg-slate-100 text-slate-600",
   },
+};
+
+const roleLabels: Record<string, string> = {
+  super_admin: "Super Admin",
+  direktur: "Direktur",
+  manager: "Manager",
+  staff: "Staff",
 };
 
 function formatDate(value: string) {
@@ -81,17 +88,17 @@ async function TicketDetailContent({
   const { id } = await params;
   const supabase = await createClient();
 
-  // Memeriksa session
+  // Memeriksa session pengguna.
   const {
     data: { user },
   } = await supabase.auth.getUser();
 
   if (!user) redirect("/");
 
-  // Memeriksa profil dan role
+  // Memeriksa profil pengguna.
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("full_name, role, is_active")
+    .select("full_name, role, is_active, division_id")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -99,15 +106,19 @@ async function TicketDetailContent({
     profileError ||
     !profile ||
     !profile.is_active ||
-    !["admin", "super_admin", "helpdesk"].includes(profile.role)
+    !["super_admin", "direktur", "manager", "staff"].includes(
+      profile.role
+    )
   ) {
     redirect("/dashboard");
   }
 
-  // Mengambil tiket berdasarkan ID
+  // Mengambil tiket. RLS database menentukan hak akses tiket.
   const { data: ticket, error: ticketError } = await supabase
     .from("tickets")
-    .select("*")
+    .select(
+      "id, ticket_number, created_by_user_id, current_helpdesk_id, subject, description, status, created_at, updated_at"
+    )
     .eq("id", id)
     .maybeSingle();
 
@@ -116,37 +127,15 @@ async function TicketDetailContent({
   }
 
   if (!ticket) notFound();
-  // Helpdesk hanya boleh membuka tiket
-// yang sedang ditugaskan kepadanya.
-if (
-  profile.role === "helpdesk" &&
-  ticket.current_helpdesk_id !== user.id
-) {
-  notFound();
-}
 
-  // Mengambil data tambahan dan seluruh riwayat
+  // Mengambil riwayat dan data pendukung.
   const [
-    clientResult,
-    productResult,
     assignmentResult,
     updateResult,
     statusResult,
-    transferResult,
     profilesResult,
+    divisionsResult,
   ] = await Promise.all([
-    supabase
-      .from("client_profiles")
-      .select("company_name, contact_person, phone")
-      .eq("id", ticket.client_id)
-      .maybeSingle(),
-
-    supabase
-      .from("products")
-      .select("product_name")
-      .eq("id", ticket.product_id)
-      .maybeSingle(),
-
     supabase
       .from("ticket_assignments")
       .select("*")
@@ -166,92 +155,139 @@ if (
       .order("changed_at", { ascending: true }),
 
     supabase
-      .from("transfer_requests")
-      .select("*")
-      .eq("ticket_id", id)
-      .order("requested_at", { ascending: false }),
+      .from("profiles")
+      .select("id, full_name, role, is_active, division_id"),
 
     supabase
-      .from("profiles")
-      .select("id, full_name, role, is_active"),
+      .from("divisions")
+      .select("id, division_name, is_active"),
   ]);
 
-  const allErrors = [
-    clientResult.error,
-    productResult.error,
+  const dataError = [
     assignmentResult.error,
     updateResult.error,
     statusResult.error,
-    transferResult.error,
     profilesResult.error,
-  ];
-
-  const dataError = allErrors.find((error) => error !== null);
+    divisionsResult.error,
+  ].find((error) => error !== null);
 
   if (dataError) {
-    throw new Error(`Gagal mengambil data detail: ${dataError.message}`);
+    throw new Error(
+      `Gagal mengambil data detail: ${dataError.message}`
+    );
   }
 
-  const client = clientResult.data;
-  const product = productResult.data;
   const assignments = assignmentResult.data ?? [];
   const updates = updateResult.data ?? [];
   const statusHistory = statusResult.data ?? [];
-  const transfers = transferResult.data ?? [];
-  const hasPendingTransfer = transfers.some(
-  (item) => item.status === "pending"
-);
   const profiles = profilesResult.data ?? [];
-  const activeHelpdesks = profiles
-  .filter(
+  const divisions = divisionsResult.data ?? [];
+
+  // Mencari Divisi Teknik.
+  const technicalDivision = divisions.find(
     (item) =>
-      item.role === "helpdesk" &&
-      item.is_active === true
-  )
-  .map((item) => ({
-    id: item.id,
-    full_name: item.full_name,
-  }));
+      item.division_name === TECHNICAL_DIVISION &&
+      item.is_active
+  );
 
-    const handlingTimeline = [
-  ...updates.map((item) => ({
-    id: `update-${item.id}`,
-    type: "update" as const,
-    description: item.progress_description,
-    authorId: item.author_user_id,
-    date: item.created_at,
-  })),
+  // Memeriksa apakah pengguna merupakan Manager/Staff aktif Divisi Teknik.
+  const isTechnicalHandler =
+    profile.is_active &&
+    ["manager", "staff"].includes(profile.role) &&
+    profile.division_id === technicalDivision?.id;
 
-  ...statusHistory.map((item) => ({
-    id: `status-${item.id}`,
-    type: "status" as const,
-    description: item.previous_status
-      ? `${statusConfig[item.previous_status]?.label ?? item.previous_status} → ${
-          statusConfig[item.new_status]?.label ?? item.new_status
-        }`
-      : statusConfig[item.new_status]?.label ?? item.new_status,
-    authorId: item.changed_by_user_id,
-    date: item.changed_at,
-  })),
-].sort(
-  (a, b) =>
-    new Date(a.date).getTime() - new Date(b.date).getTime()
-);
-
+  // Daftar petugas aktif Divisi Teknik.
+  const activeTechnicalHandlers = profiles
+    .filter(
+      (item) =>
+        item.is_active &&
+        ["manager", "staff"].includes(item.role) &&
+        item.division_id === technicalDivision?.id
+    )
+    .map((item) => ({
+      id: item.id,
+      full_name: item.full_name,
+      role: item.role,
+    }));
 
   const profileMap = new Map(
     profiles.map((item) => [item.id, item])
   );
 
-  const currentHelpdesk = ticket.current_helpdesk_id
-    ? profileMap.get(ticket.current_helpdesk_id)?.full_name
+  const divisionMap = new Map(
+    divisions.map((item) => [item.id, item.division_name])
+  );
+
+  const creator = profileMap.get(ticket.created_by_user_id);
+
+  const currentHandler = ticket.current_helpdesk_id
+    ? profileMap.get(ticket.current_helpdesk_id)
     : null;
 
-  const status =
-    statusConfig[ticket.status] ?? {
-      label: ticket.status,
-      style: "bg-slate-100 text-slate-600",
-    };
+  const currentHandlerDivision = currentHandler?.division_id
+    ? divisionMap.get(currentHandler.division_id)
+    : null;
+
+  const status = statusConfig[ticket.status] ?? {
+    label: ticket.status,
+    style: "bg-slate-100 text-slate-600",
+  };
+
+  // Hak untuk mengambil tiket dari antrean.
+  const canClaimTicket =
+    isTechnicalHandler &&
+    ticket.status === "new" &&
+    !ticket.current_helpdesk_id;
+
+  // Hak untuk memperbarui penanganan tiket.
+  const canHandleTicket =
+    isTechnicalHandler &&
+    ticket.current_helpdesk_id === user.id &&
+    ["assigned", "in_progress", "resolved", "closed"].includes(
+      ticket.status
+    );
+
+  // Hak untuk mentransfer tiket secara langsung.
+  const canTransferTicket =
+    isTechnicalHandler &&
+    ticket.current_helpdesk_id === user.id &&
+    ["assigned", "in_progress"].includes(ticket.status);
+
+  // Riwayat perkembangan penanganan.
+  const handlingTimeline = [
+    ...updates.map((item) => ({
+      id: `update-${item.id}`,
+      type: "update" as const,
+      description: item.progress_description,
+      authorId: item.author_user_id,
+      date: item.created_at,
+    })),
+
+    ...statusHistory.map((item) => ({
+      id: `status-${item.id}`,
+      type: "status" as const,
+      description: item.previous_status
+        ? `${
+            statusConfig[item.previous_status]?.label ??
+            item.previous_status
+          } → ${
+            statusConfig[item.new_status]?.label ??
+            item.new_status
+          }`
+        : statusConfig[item.new_status]?.label ??
+          item.new_status,
+      authorId: item.changed_by_user_id,
+      date: item.changed_at,
+    })),
+  ].sort(
+    (a, b) =>
+      new Date(a.date).getTime() - new Date(b.date).getTime()
+  );
+
+  // Riwayat transfer berasal dari perpindahan petugas.
+  const transferHistory = assignments.filter(
+    (item) => item.from_helpdesk_id !== null
+  );
 
   return (
     <main className="min-h-screen bg-slate-100">
@@ -268,7 +304,7 @@ if (
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-xs font-semibold text-blue-600">
-              DETAIL PENGADUAN
+              DETAIL TIKET
             </p>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-800">
@@ -289,11 +325,11 @@ if (
       </header>
 
       <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-9">
-        {/* INFORMASI UTAMA */}
+        {/* INFORMASI TIKET */}
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
             <h2 className="text-lg font-bold text-slate-800">
-              Informasi Pengaduan
+              Informasi Tiket
             </h2>
 
             <div className="mt-6">
@@ -308,7 +344,7 @@ if (
 
             <div className="mt-6">
               <p className="text-xs font-semibold uppercase text-slate-400">
-                Deskripsi Masalah
+                Deskripsi
               </p>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
@@ -318,94 +354,89 @@ if (
           </div>
 
           <div className="space-y-4">
+            {/* PEMBUAT TIKET */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-blue-50 p-3 text-blue-600">
-                  <Building2 size={20} />
+                  <UserRound size={20} />
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400">Perusahaan Klien</p>
+                  <p className="text-xs text-slate-400">
+                    Pembuat Tiket
+                  </p>
                   <p className="font-semibold text-slate-800">
-                    {client?.company_name ?? "-"}
+                    {creator?.full_name ?? "-"}
+                  </p>
+                  <p className="text-xs text-slate-500">
+                    {creator
+                      ? roleLabels[creator.role] ?? creator.role
+                      : ""}
                   </p>
                 </div>
-              </div>
-
-              <div className="mt-4 border-t border-slate-100 pt-4 text-sm">
-                <p className="text-slate-400">Contact Person</p>
-                <p className="mt-1 font-medium text-slate-700">
-                  {client?.contact_person ?? "-"}
-                </p>
-              </div>
-
-              <div className="mt-3 text-sm">
-                <p className="text-slate-400">Telepon</p>
-                <p className="mt-1 font-medium text-slate-700">
-                  {client?.phone ?? "-"}
-                </p>
               </div>
             </div>
 
+            {/* PETUGAS PENANGANAN */}
             <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <div className="flex items-center gap-3">
                 <div className="rounded-xl bg-purple-50 p-3 text-purple-600">
-                  <Package size={20} />
+                  <ClipboardList size={20} />
                 </div>
 
                 <div>
-                  <p className="text-xs text-slate-400">Produk</p>
+                  <p className="text-xs text-slate-400">
+                    Petugas Penanganan
+                  </p>
                   <p className="font-semibold text-slate-800">
-                    {product?.product_name ?? "-"}
+                    {currentHandler?.full_name ?? "Belum diambil"}
+                  </p>
+                  {currentHandler && (
+                    <p className="text-xs text-slate-500">
+                      {roleLabels[currentHandler.role] ??
+                        currentHandler.role}
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              {currentHandlerDivision && (
+                <div className="mt-4 border-t border-slate-100 pt-4">
+                  <p className="text-xs text-slate-400">
+                    Unit Kerja
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-slate-700">
+                    {currentHandlerDivision}
                   </p>
                 </div>
-              </div>
-
-              <div className="mt-5 border-t border-slate-100 pt-4">
-                <p className="text-xs text-slate-400">
-                  Helpdesk Saat Ini
-                </p>
-
-                <div className="mt-2 flex items-center gap-2 text-sm font-semibold text-slate-700">
-                  <UserRound size={17} className="text-blue-600" />
-                  {currentHelpdesk ?? "Belum ditugaskan"}
-                </div>
-              </div>
+              )}
             </div>
           </div>
         </section>
 
-        {/* FORM PENUGASAN HELPDESK */}
-{ticket.status === "new" &&
-  !ticket.current_helpdesk_id && (
-    <AssignTicketForm
-      ticketId={ticket.id}
-      helpdesks={activeHelpdesks}
-    />
-  )}
+        {/* FORM AMBIL TIKET */}
+        {canClaimTicket && (
+          <AssignTicketForm ticketId={ticket.id} />
+        )}
 
-  {/* PANEL PENANGANAN TIKET */}
-{profile.role === "helpdesk" &&
-  ticket.current_helpdesk_id === user.id &&
-  ["assigned", "in_progress", "resolved", "closed"].includes(
-    ticket.status
-  ) && (
-    <TicketHandlingPanel
-      ticketId={ticket.id}
-      status={ticket.status}
-    />
-  )}
+        {/* PANEL PENANGANAN */}
+        {canHandleTicket && (
+          <TicketHandlingPanel
+            ticketId={ticket.id}
+            status={ticket.status}
+          />
+        )}
 
-        {/* FORM PENGAJUAN TRANSFER */}
-{profile.role === "helpdesk" &&
-  ticket.current_helpdesk_id === user.id &&
-  ["assigned", "in_progress"].includes(ticket.status) && (
-    <RequestTransferForm
-      ticketId={ticket.id}
-      hasPendingRequest={hasPendingTransfer}
-    />
-  )}
-        
+        {/* FORM TRANSFER */}
+        {canTransferTicket && (
+          <RequestTransferForm
+            ticketId={ticket.id}
+            handlers={activeTechnicalHandlers.filter(
+              (handler) => handler.id !== user.id
+            )}
+          />
+        )}
+
         {/* RIWAYAT PENUGASAN */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <div className="flex items-center gap-3">
@@ -429,15 +460,18 @@ if (
                   <div className="flex-1">
                     <p className="text-sm font-semibold text-slate-800">
                       {item.from_helpdesk_id
-                        ? profileMap.get(item.from_helpdesk_id)?.full_name
+                        ? profileMap.get(item.from_helpdesk_id)
+                            ?.full_name
                         : "Penugasan Awal"}
                       {item.from_helpdesk_id && " → "}
-                      {profileMap.get(item.to_helpdesk_id)?.full_name}
+                      {profileMap.get(item.to_helpdesk_id)
+                        ?.full_name ?? "-"}
                     </p>
 
                     <p className="mt-1 text-xs text-slate-500">
-                      Ditugaskan oleh:{" "}
-                      {profileMap.get(item.assigned_by_user_id)?.full_name ?? "-"}
+                      Dilakukan oleh:{" "}
+                      {profileMap.get(item.assigned_by_user_id)
+                        ?.full_name ?? "-"}
                     </p>
 
                     {item.assignment_note && (
@@ -458,45 +492,46 @@ if (
 
         {/* RIWAYAT TRANSFER */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-          <h2 className="font-bold text-slate-800">
-            Riwayat Transfer
-          </h2>
+          <div className="flex items-center gap-3">
+            <ArrowRightLeft className="text-blue-600" size={21} />
+            <h2 className="font-bold text-slate-800">
+              Riwayat Transfer
+            </h2>
+          </div>
 
-          {transfers.length === 0 ? (
+          {transferHistory.length === 0 ? (
             <p className="mt-4 text-sm text-slate-400">
-              Belum ada permintaan transfer.
+              Belum ada riwayat transfer tiket.
             </p>
           ) : (
             <div className="mt-5 space-y-4">
-              {transfers.map((item) => (
+              {transferHistory.map((item) => (
                 <div
                   key={item.id}
                   className="rounded-xl border border-slate-100 p-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-sm font-semibold text-slate-700">
-                      Pengaju:{" "}
-                      {profileMap.get(item.requested_by_user_id)?.full_name ?? "-"}
-                    </p>
-
-                    <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">
-                      {item.status}
-                    </span>
-                  </div>
-
-                  <p className="mt-3 text-sm text-slate-600">
-                    Alasan: {item.reason}
+                  <p className="text-sm font-semibold text-slate-700">
+                    {profileMap.get(item.from_helpdesk_id)
+                      ?.full_name ?? "-"}
+                    {" → "}
+                    {profileMap.get(item.to_helpdesk_id)
+                      ?.full_name ?? "-"}
                   </p>
 
                   <p className="mt-2 text-sm text-slate-600">
-                    Diproses oleh:{" "}
-                    {item.reviewed_by_user_id
-                      ? profileMap.get(item.reviewed_by_user_id)?.full_name
-                      : "Belum diproses"}
+                    Dilakukan oleh:{" "}
+                    {profileMap.get(item.assigned_by_user_id)
+                      ?.full_name ?? "-"}
                   </p>
 
+                  {item.assignment_note && (
+                    <p className="mt-2 text-sm text-slate-600">
+                      Alasan: {item.assignment_note}
+                    </p>
+                  )}
+
                   <p className="mt-2 text-xs text-slate-400">
-                    {formatDate(item.requested_at)}
+                    {formatDate(item.assigned_at)}
                   </p>
                 </div>
               ))}
@@ -504,54 +539,52 @@ if (
           )}
         </section>
 
-        
-{/* PERKEMBANGAN */}
-<section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-  <div className="flex items-center gap-3">
-    <Clock className="text-blue-600" size={21} />
-    <h2 className="font-bold text-slate-800">
-      Perkembangan Penanganan
-    </h2>
-  </div>
-
-  {handlingTimeline.length === 0 ? (
-    <p className="mt-5 text-sm text-slate-400">
-      Belum ada perkembangan penanganan.
-    </p>
-  ) : (
-    <div className="mt-5 space-y-4">
-      {handlingTimeline.map((item) => (
-        <div
-          key={item.id}
-          className="rounded-xl bg-slate-50 p-4"
-        >
-          <div className="flex items-center gap-2">
-            {item.type === "status" ? (
-              <span className="rounded-full bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700">
-                Perubahan Status
-              </span>
-            ) : (
-              <span className="rounded-full bg-amber-100 px-2 py-1 text-xs font-semibold text-amber-700">
-                Catatan Progres
-              </span>
-            )}
+        {/* PERKEMBANGAN PENANGANAN */}
+        <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-3">
+            <Clock className="text-blue-600" size={21} />
+            <h2 className="font-bold text-slate-800">
+              Perkembangan Penanganan
+            </h2>
           </div>
 
-          <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
-            {item.description}
-          </p>
+          {handlingTimeline.length === 0 ? (
+            <p className="mt-5 text-sm text-slate-400">
+              Belum ada perkembangan penanganan.
+            </p>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {handlingTimeline.map((item) => (
+                <div
+                  key={item.id}
+                  className="rounded-xl bg-slate-50 p-4"
+                >
+                  <span
+                    className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                      item.type === "status"
+                        ? "bg-blue-100 text-blue-700"
+                        : "bg-amber-100 text-amber-700"
+                    }`}
+                  >
+                    {item.type === "status"
+                      ? "Perubahan Status"
+                      : "Catatan Progres"}
+                  </span>
 
-          <p className="mt-3 text-xs text-slate-400">
-            {profileMap.get(item.authorId)?.full_name ?? "-"}
-            {" · "}
-            {formatDate(item.date)}
-          </p>
-        </div>
-      ))}
-    </div>
-  )}
-</section>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
+                    {item.description}
+                  </p>
 
+                  <p className="mt-3 text-xs text-slate-400">
+                    {profileMap.get(item.authorId)?.full_name ?? "-"}
+                    {" · "}
+                    {formatDate(item.date)}
+                  </p>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
 
         {/* RIWAYAT STATUS */}
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
@@ -559,34 +592,51 @@ if (
             Riwayat Status Tiket
           </h2>
 
-          <div className="mt-5 space-y-4">
-            {statusHistory.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-start gap-4"
-              >
-                <div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-blue-600 ring-4 ring-blue-50" />
+          {statusHistory.length === 0 ? (
+            <p className="mt-5 text-sm text-slate-400">
+              Belum ada riwayat perubahan status.
+            </p>
+          ) : (
+            <div className="mt-5 space-y-4">
+              {statusHistory.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-start gap-4"
+                >
+                  <div className="mt-1 h-3 w-3 shrink-0 rounded-full bg-blue-600 ring-4 ring-blue-50" />
 
-                <div>
-                  <p className="text-sm font-semibold text-slate-800">
-                    {item.previous_status
-                      ? `${statusConfig[item.previous_status]?.label ?? item.previous_status} → `
-                      : ""}
-                    {statusConfig[item.new_status]?.label ?? item.new_status}
-                  </p>
+                  <div>
+                    <p className="text-sm font-semibold text-slate-800">
+                      {item.previous_status
+                        ? `${
+                            statusConfig[item.previous_status]
+                              ?.label ?? item.previous_status
+                          } → `
+                        : ""}
+                      {statusConfig[item.new_status]?.label ??
+                        item.new_status}
+                    </p>
 
-                  <p className="mt-1 text-xs text-slate-500">
-                    Oleh:{" "}
-                    {profileMap.get(item.changed_by_user_id)?.full_name ?? "-"}
-                  </p>
+                    {item.change_note && (
+                      <p className="mt-1 text-sm text-slate-600">
+                        {item.change_note}
+                      </p>
+                    )}
 
-                  <p className="mt-1 text-xs text-slate-400">
-                    {formatDate(item.changed_at)}
-                  </p>
+                    <p className="mt-1 text-xs text-slate-500">
+                      Oleh:{" "}
+                      {profileMap.get(item.changed_by_user_id)
+                        ?.full_name ?? "-"}
+                    </p>
+
+                    <p className="mt-1 text-xs text-slate-400">
+                      {formatDate(item.changed_at)}
+                    </p>
+                  </div>
                 </div>
-              </div>
-            ))}
-          </div>
+              ))}
+            </div>
+          )}
         </section>
 
         <footer className="pb-5 text-center text-xs text-slate-400">

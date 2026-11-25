@@ -15,7 +15,7 @@ const statusConfig: Record<
     className: "bg-blue-50 text-blue-700",
   },
   assigned: {
-    label: "Ditugaskan",
+    label: "Sudah Diambil",
     className: "bg-purple-50 text-purple-700",
   },
   in_progress: {
@@ -77,25 +77,16 @@ async function MyTicketsContent() {
     redirect("/");
   }
 
-  if (profile.role !== "client") {
+  if (!["manager", "staff"].includes(profile.role)) {
     redirect("/dashboard");
   }
 
-  // Mengambil perusahaan Klien yang sedang login
-  const { data: clientId, error: clientError } =
-    await supabase.rpc("current_client_id");
-
-  if (clientError || !clientId) {
-    throw new Error("Data perusahaan Klien tidak ditemukan.");
-  }
-
-  // Mengambil tiket hanya milik perusahaan tersebut
   const { data: tickets, error: ticketError } = await supabase
     .from("tickets")
     .select(
-      "id, ticket_number, subject, status, product_id, current_helpdesk_id, created_at"
+      "id, ticket_number, subject, status, current_helpdesk_id, created_at"
     )
-    .eq("client_id", clientId)
+    .eq("created_by_user_id", user.id)
     .order("created_at", { ascending: false });
 
   if (ticketError) {
@@ -106,11 +97,7 @@ async function MyTicketsContent() {
 
   const ticketList = tickets ?? [];
 
-  const productIds = [
-    ...new Set(ticketList.map((ticket) => ticket.product_id)),
-  ];
-
-  const helpdeskIds = [
+  const handlerIds = [
     ...new Set(
       ticketList
         .map((ticket) => ticket.current_helpdesk_id)
@@ -118,36 +105,22 @@ async function MyTicketsContent() {
     ),
   ];
 
-  const productMap = new Map<string, string>();
-  const helpdeskMap = new Map<string, string>();
+  const handlerMap = new Map<string, string>();
 
-  if (productIds.length > 0) {
-    const { data, error } = await supabase
-      .from("products")
-      .select("id, product_name")
-      .in("id", productIds);
-
-    if (error) {
-      throw new Error(`Gagal mengambil produk: ${error.message}`);
-    }
-
-    for (const product of data ?? []) {
-      productMap.set(product.id, product.product_name);
-    }
-  }
-
-  if (helpdeskIds.length > 0) {
-    const { data, error } = await supabase
-      .from("helpdesk_directory")
+  if (handlerIds.length > 0) {
+    const { data: handlers, error: handlerError } = await supabase
+      .from("profiles")
       .select("id, full_name")
-      .in("id", helpdeskIds);
+      .in("id", handlerIds);
 
-    if (error) {
-      throw new Error(`Gagal mengambil Helpdesk: ${error.message}`);
+    if (handlerError) {
+      throw new Error(
+        `Gagal mengambil data petugas: ${handlerError.message}`
+      );
     }
 
-    for (const helpdesk of data ?? []) {
-      helpdeskMap.set(helpdesk.id, helpdesk.full_name);
+    for (const handler of handlers ?? []) {
+      handlerMap.set(handler.id, handler.full_name);
     }
   }
 
@@ -164,20 +137,20 @@ async function MyTicketsContent() {
 
         <div className="mb-6 mt-6">
           <p className="text-sm font-semibold text-blue-600">
-            PORTAL KLIEN
+            TICKETING OASE
           </p>
           <h1 className="mt-2 text-2xl font-bold text-slate-800">
             Tiket Saya
           </h1>
           <p className="mt-2 text-sm text-slate-500">
-            Daftar seluruh pengaduan yang diajukan oleh perusahaan Anda.
+            Daftar tiket yang telah Anda buat.
           </p>
         </div>
 
         <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-6 py-5">
             <h2 className="font-bold text-slate-800">
-              Riwayat Pengaduan
+              Riwayat Tiket
             </h2>
             <p className="mt-1 text-xs text-slate-400">
               Total {ticketList.length} tiket
@@ -191,16 +164,16 @@ async function MyTicketsContent() {
                 className="mx-auto text-slate-300"
               />
               <h3 className="mt-4 font-semibold text-slate-700">
-                Belum ada pengaduan
+                Belum ada tiket
               </h3>
               <p className="mt-2 text-sm text-slate-400">
-                Pengaduan perusahaan Anda akan muncul di halaman ini.
+                Tiket yang Anda buat akan muncul di halaman ini.
               </p>
               <Link
                 href="/dashboard/tickets/new"
                 className="mt-5 inline-flex rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white hover:bg-blue-700"
               >
-                Buat Pengaduan
+                Buat Tiket
               </Link>
             </div>
           ) : (
@@ -215,10 +188,7 @@ async function MyTicketsContent() {
                       Perihal
                     </th>
                     <th className="px-6 py-4 font-semibold">
-                      Produk
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Helpdesk
+                      Petugas Penanganan
                     </th>
                     <th className="px-6 py-4 font-semibold">
                       Status
@@ -242,7 +212,7 @@ async function MyTicketsContent() {
                       >
                         <td className="whitespace-nowrap px-6 py-4 font-semibold">
                           <Link
-                            href={`/dashboard/my-tickets/${ticket.id}`}
+                            href={`/dashboard/tickets/${ticket.id}`}
                             className="text-blue-700 hover:text-blue-900 hover:underline"
                           >
                             {ticket.ticket_number}
@@ -256,13 +226,9 @@ async function MyTicketsContent() {
                         </td>
 
                         <td className="whitespace-nowrap px-6 py-4 text-slate-600">
-                          {productMap.get(ticket.product_id) ?? "-"}
-                        </td>
-
-                        <td className="whitespace-nowrap px-6 py-4 text-slate-600">
                           {ticket.current_helpdesk_id
-                            ? helpdeskMap.get(ticket.current_helpdesk_id) ?? "-"
-                            : "Belum ditugaskan"}
+                            ? handlerMap.get(ticket.current_helpdesk_id) ?? "-"
+                            : "Belum diambil"}
                         </td>
 
                         <td className="whitespace-nowrap px-6 py-4">

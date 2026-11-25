@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { connection } from "next/server";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import DashboardSidebar from "./dashboard-sidebar";
 
 function Loading() {
   return (
@@ -37,7 +38,6 @@ async function DashboardAccessGuard({
 
   const supabase = await createClient();
 
-  // Memeriksa session pengguna
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -46,10 +46,9 @@ async function DashboardAccessGuard({
     redirect("/");
   }
 
-  // Memeriksa status akun dan kewajiban mengganti password
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("is_active, must_change_password")
+    .select("role, is_active, must_change_password")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -57,10 +56,17 @@ async function DashboardAccessGuard({
     redirect("/");
   }
 
-  // Memblokir akses Dashboard sebelum password diganti
   if (profile.must_change_password) {
     redirect("/change-password");
   }
 
-  return <>{children}</>;
+  return (
+    <div className="flex min-h-screen bg-slate-100">
+      <DashboardSidebar role={profile.role} />
+
+      <main className="min-w-0 flex-1">
+        {children}
+      </main>
+    </div>
+  );
 }
