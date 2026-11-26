@@ -36,23 +36,42 @@ async function TicketsContent() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("role, is_active")
+    .select("role, is_active, division_id")
     .eq("id", user.id)
     .maybeSingle();
-
-  const allowedRoles = [
-    "super_admin",
-    "direktur",
-    "manager",
-    "staff",
-  ];
 
   if (
     profileError ||
     !profile ||
-    !profile.is_active ||
-    !allowedRoles.includes(profile.role)
+    !profile.is_active
   ) {
+    redirect("/dashboard");
+  }
+
+  // Super Admin selalu boleh mengakses Daftar Tiket.
+  const isSuperAdmin = profile.role === "super_admin";
+
+  // Periksa apakah pengguna merupakan Manager atau Staff divisi Teknik.
+  let isTechnicalEmployee = false;
+
+  if (
+    ["manager", "staff"].includes(profile.role) &&
+    profile.division_id
+  ) {
+    const { data: division } = await supabase
+      .from("divisions")
+      .select("division_name, is_active")
+      .eq("id", profile.division_id)
+      .maybeSingle();
+
+    isTechnicalEmployee =
+      division?.is_active === true &&
+      division.division_name ===
+        "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
+  }
+
+  // Tolak akses selain Super Admin dan pegawai divisi Teknik.
+  if (!isSuperAdmin && !isTechnicalEmployee) {
     redirect("/dashboard");
   }
 

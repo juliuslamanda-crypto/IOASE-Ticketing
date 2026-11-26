@@ -48,7 +48,7 @@ async function DashboardAccessGuard({
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("role, is_active, must_change_password")
+    .select("role, is_active, division_id, must_change_password")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -56,13 +56,20 @@ async function DashboardAccessGuard({
     redirect("/");
   }
 
-  if (profile.must_change_password) {
-    redirect("/change-password");
-  }
+  const { data: division } = profile.division_id
+  ? await supabase
+      .from("divisions")
+      .select("division_name")
+      .eq("id", profile.division_id)
+      .maybeSingle()
+  : { data: null };
 
   return (
     <div className="flex min-h-screen bg-slate-100">
-      <DashboardSidebar role={profile.role} />
+      <DashboardSidebar
+  role={profile.role}
+  divisionName={division?.division_name ?? null}
+/>
 
       <main className="min-w-0 flex-1">
         {children}

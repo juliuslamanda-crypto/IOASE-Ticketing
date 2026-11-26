@@ -114,7 +114,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
             required
             maxLength={150}
             placeholder="Masukkan nama lengkap"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
@@ -128,7 +128,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
             required
             maxLength={254}
             placeholder="nama@perusahaan.com"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
         </div>
 
@@ -141,7 +141,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
             value={role}
             onChange={(event) => setRole(event.target.value)}
             required
-            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500"
           >
             <option value="direktur">Direktur</option>
             <option value="manager">Manager</option>
@@ -168,7 +168,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
               name="division_id"
               required
               defaultValue=""
-              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-blue-500"
+              className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 outline-none focus:border-blue-500"
             >
               <option value="" disabled>
                 Pilih unit kerja
@@ -192,7 +192,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
             name="employee_number"
             maxLength={50}
             placeholder="Masukkan NIP"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500"
           />
         </div>
 
@@ -204,7 +204,7 @@ export default function CreateEmployeeForm({ divisions }: Props) {
             name="position"
             maxLength={150}
             placeholder="Masukkan jabatan"
-            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm outline-none focus:border-blue-500"
+            className="w-full rounded-lg border border-slate-300 px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500"
           />
         </div>
 

@@ -4,7 +4,7 @@
 import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
-
+import Link from "next/link";
 
 export default function Home() {
   const [email, setEmail] = useState("");
@@ -215,6 +215,15 @@ return;
                     {showPassword ? "Sembunyikan" : "Lihat"}
                   </button>
                 </div>
+              </div>
+
+                            <div className="flex justify-end">
+                <Link
+                  href="/forgot-password"
+                  className="text-sm font-semibold text-blue-600 hover:text-blue-800"
+                >
+                  Lupa Password?
+                </Link>
               </div>
 
               {errorMessage && (

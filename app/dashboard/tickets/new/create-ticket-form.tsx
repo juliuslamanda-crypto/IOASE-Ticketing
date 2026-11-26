@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
@@ -16,6 +17,7 @@ export default function CreateTicketForm() {
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    setTicketNumber("");
 
     if (!subject.trim() || !description.trim()) {
       setError("Perihal dan deskripsi tiket wajib diisi.");
@@ -25,24 +27,68 @@ export default function CreateTicketForm() {
     setLoading(true);
 
     try {
+      const {
+        data: { user },
+        error: userError,
+      } = await supabase.auth.getUser();
+
+      if (userError) throw userError;
+
+      if (!user) {
+        throw new Error("Pengguna belum login.");
+      }
+
+      console.log("User login:", user.id);
+      console.log("Email login:", user.email);
+
+      console.log("Memulai INSERT + SELECT tiket...");
+
       const { data, error: insertError } = await supabase
         .from("tickets")
         .insert({
           subject: subject.trim(),
           description: description.trim(),
         })
-        .select("id, ticket_number")
+        .select("id, ticket_number, created_by_user_id")
         .single();
 
-      if (insertError) throw insertError;
+      console.log("INSERT + SELECT result:", data);
+      console.log("INSERT + SELECT error:", insertError);
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      if (!data) {
+        throw new Error("Tiket tidak mengembalikan data setelah disimpan.");
+      }
+
+      console.log("INSERT + SELECT BERHASIL");
+      console.log("Ticket ID:", data.id);
+      console.log("Ticket number:", data.ticket_number);
+      console.log("Ticket creator:", data.created_by_user_id);
 
       setTicketNumber(data.ticket_number);
-    } catch (err) {
-      setError(
-        err instanceof Error
-          ? err.message
-          : "Terjadi kesalahan saat membuat tiket."
-      );
+    } catch (err: unknown) {
+      console.error("Create ticket error:", err);
+
+      if (typeof err === "object" && err !== null) {
+        const errorObject = err as Record<string, unknown>;
+
+        console.log("Error properties:", Object.getOwnPropertyNames(err));
+        console.log("Error message:", errorObject.message);
+        console.log("Error code:", errorObject.code);
+        console.log("Error details:", errorObject.details);
+        console.log("Error hint:", errorObject.hint);
+
+        setError(
+          typeof errorObject.message === "string"
+            ? errorObject.message
+            : "Terjadi kesalahan saat membuat tiket."
+        );
+      } else {
+        setError("Terjadi kesalahan saat membuat tiket.");
+      }
     } finally {
       setLoading(false);
     }
@@ -60,7 +106,7 @@ export default function CreateTicketForm() {
         </h2>
 
         <p className="mt-2 text-sm text-slate-500">
-          Tiket telah tercatat di sistem Ticketing OASE.
+          Proses INSERT dan pembacaan data tiket berhasil.
         </p>
 
         <div className="mt-6 rounded-xl bg-slate-50 p-5">
@@ -72,11 +118,6 @@ export default function CreateTicketForm() {
           </p>
         </div>
 
-        <p className="mt-4 text-sm text-slate-500">
-          Status awal:{" "}
-          <span className="font-semibold text-blue-700">Baru</span>
-        </p>
-
         <button
           type="button"
           onClick={() => {
@@ -87,7 +128,7 @@ export default function CreateTicketForm() {
           }}
           className="mt-6 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700"
         >
-          Buat Tiket Lain
+          Kembali
         </button>
       </section>
     );
@@ -150,7 +191,7 @@ export default function CreateTicketForm() {
             className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
           >
             <Send size={17} />
-            {loading ? "Membuat Tiket..." : "Buat Tiket"}
+            {loading ? "Membuat Tiket..." : "Buat Tiket"} 
           </button>
         </div>
       </form>

@@ -16,6 +16,7 @@ import { signOutAction } from "./actions";
 
 type DashboardSidebarProps = {
   role: string;
+  divisionName: string | null;
 };
 
 const managementNavigation = [
@@ -47,11 +48,6 @@ const directorNavigation = [
     href: "/dashboard",
     icon: LayoutDashboard,
   },
-  {
-    label: "Daftar Tiket",
-    href: "/dashboard/tickets",
-    icon: Ticket,
-  },
 ];
 
 const employeeNavigation = [
@@ -59,11 +55,6 @@ const employeeNavigation = [
     label: "Dashboard",
     href: "/dashboard",
     icon: LayoutDashboard,
-  },
-  {
-    label: "Daftar Tiket",
-    href: "/dashboard/tickets",
-    icon: Ticket,
   },
   {
     label: "Tiket Saya",
@@ -86,8 +77,13 @@ const roleLabels: Record<string, string> = {
 
 export default function DashboardSidebar({
   role,
+  divisionName,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+
+  const isTechnicalDivision =
+    divisionName ===
+    "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
 
   const navigation =
     role === "super_admin"
@@ -95,7 +91,18 @@ export default function DashboardSidebar({
       : role === "direktur"
         ? directorNavigation
         : ["manager", "staff"].includes(role)
-          ? employeeNavigation
+          ? [
+              ...employeeNavigation,
+              ...(isTechnicalDivision
+                ? [
+                    {
+                      label: "Daftar Tiket",
+                      href: "/dashboard/tickets",
+                      icon: Ticket,
+                    },
+                  ]
+                : []),
+            ]
           : [];
 
   const roleLabel = roleLabels[role] ?? "Pengguna";
