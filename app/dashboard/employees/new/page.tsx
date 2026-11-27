@@ -1,4 +1,5 @@
 
+import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import { ArrowLeft } from "lucide-react";
@@ -7,9 +8,24 @@ import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import CreateEmployeeForm from "./create-employee-form";
 
-export default async function NewEmployeePage() {
-  await connection();
+function Loading() {
+  return (
+    <div className="flex min-h-screen items-center justify-center bg-slate-100">
+      <p className="text-slate-500">Memuat formulir pegawai...</p>
+    </div>
+  );
+}
 
+export default function NewEmployeePage() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <NewEmployeeContent />
+    </Suspense>
+  );
+}
+
+async function NewEmployeeContent() {
+  await connection();
 
   const supabase = await createClient();
 
