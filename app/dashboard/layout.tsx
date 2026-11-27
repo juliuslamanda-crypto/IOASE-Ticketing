@@ -48,7 +48,7 @@ async function DashboardAccessGuard({
 
   const { data: profile, error } = await supabase
     .from("profiles")
-    .select("role, is_active, division_id, must_change_password")
+    .select("full_name, role, is_active, division_id, must_change_password")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -64,12 +64,19 @@ async function DashboardAccessGuard({
       .maybeSingle()
   : { data: null };
 
+  const avatarUrl =
+    typeof user.user_metadata?.avatar_url === "string"
+      ? user.user_metadata.avatar_url
+      : null;
+
   return (
     <div className="flex min-h-screen bg-slate-100">
       <DashboardSidebar
-  role={profile.role}
-  divisionName={division?.division_name ?? null}
-/>
+        role={profile.role}
+        divisionName={division?.division_name ?? null}
+        fullName={profile.full_name}
+        avatarUrl={avatarUrl}
+      />
 
       <main className="min-w-0 flex-1">
         {children}

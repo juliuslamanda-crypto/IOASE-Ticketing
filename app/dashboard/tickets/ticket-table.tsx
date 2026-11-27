@@ -31,10 +31,6 @@ const statuses: Record<string, { label: string; style: string }> = {
     label: "Selesai Ditangani",
     style: "bg-emerald-50 text-emerald-700",
   },
-  closed: {
-    label: "Ditutup",
-    style: "bg-slate-100 text-slate-600",
-  },
 };
 
 export default function TicketTable({ tickets }: Props) {
@@ -78,6 +74,7 @@ export default function TicketTable({ tickets }: Props) {
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">
+          {/* SEARCH */}
           <div className="relative">
             <Search
               size={17}
@@ -88,25 +85,41 @@ export default function TicketTable({ tickets }: Props) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nomor tiket, perihal, pembuat..."
-              className="w-full rounded-xl border border-slate-200 py-2.5 pl-10 pr-4 text-sm outline-none focus:border-blue-500 sm:w-72"
+              placeholder="Cari nomor tiket..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 sm:w-72"
             />
           </div>
 
+          {/* STATUS FILTER */}
           <div className="relative">
             <SlidersHorizontal
               size={15}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
 
             <select
               value={statusFilter}
               onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-sm outline-none focus:border-blue-500 sm:w-40"
+              style={{
+                color: "#1e293b",
+                backgroundColor: "#ffffff",
+                colorScheme: "light",
+              }}
+              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-sm !text-slate-800 outline-none focus:border-blue-500 sm:w-40"
             >
-              <option value="all">Semua Status</option>
+              <option
+                value="all"
+                style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+              >
+                Semua Status
+              </option>
+
               {Object.entries(statuses).map(([value, item]) => (
-                <option key={value} value={value}>
+                <option
+                  key={value}
+                  value={value}
+                  style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+                >
                   {item.label}
                 </option>
               ))}

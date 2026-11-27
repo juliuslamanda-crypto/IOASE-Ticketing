@@ -1,6 +1,7 @@
 
 import { Suspense } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import {
@@ -240,6 +241,11 @@ async function DashboardContent() {
     },
   ];
 
+  const avatarUrl =
+    typeof user.user_metadata?.avatar_url === "string"
+      ? user.user_metadata.avatar_url
+      : null;
+
   return (
     <div className="min-h-screen bg-slate-100">
       <main className="min-w-0 flex-1">
@@ -253,7 +259,10 @@ async function DashboardContent() {
             </p>
           </div>
 
-          <div className="flex items-center gap-3">
+          <Link
+            href="/dashboard/profile"
+            className="flex items-center gap-3 rounded-xl px-2 py-1 transition hover:bg-slate-50"
+          >
             <div className="hidden text-right sm:block">
               <p className="text-sm font-semibold text-slate-700">
                 {profile.full_name}
@@ -263,10 +272,21 @@ async function DashboardContent() {
               </p>
             </div>
 
-            <div className="flex h-10 w-10 items-center justify-center rounded-full bg-blue-50 font-bold text-blue-700">
-              {profile.full_name.charAt(0).toUpperCase()}
+            <div className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full bg-blue-50 font-bold text-blue-700">
+              {avatarUrl ? (
+                <Image
+                  src={avatarUrl}
+                  alt={`Foto profil ${profile.full_name}`}
+                  width={40}
+                  height={40}
+                  unoptimized
+                  className="h-full w-full object-cover"
+                />
+              ) : (
+                profile.full_name.charAt(0).toUpperCase()
+              )}
             </div>
-          </div>
+          </Link>
         </header>
 
         <div className="space-y-8 p-6 lg:p-9">

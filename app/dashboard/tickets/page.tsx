@@ -48,8 +48,10 @@ async function TicketsContent() {
     redirect("/dashboard");
   }
 
-  // Super Admin selalu boleh mengakses Daftar Tiket.
-  const isSuperAdmin = profile.role === "super_admin";
+   // Super Admin dan Direktur boleh memantau Daftar Tiket.
+const canMonitorTickets = ["super_admin", "direktur"].includes(
+  profile.role
+);
 
   // Periksa apakah pengguna merupakan Manager atau Staff divisi Teknik.
   let isTechnicalEmployee = false;
@@ -71,9 +73,9 @@ async function TicketsContent() {
   }
 
   // Tolak akses selain Super Admin dan pegawai divisi Teknik.
-  if (!isSuperAdmin && !isTechnicalEmployee) {
-    redirect("/dashboard");
-  }
+  if (!canMonitorTickets && !isTechnicalEmployee) {
+  redirect("/dashboard");
+}
 
   const { data: ticketData, error: ticketError } = await supabase
     .from("tickets")

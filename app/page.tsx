@@ -107,31 +107,34 @@ return;
 
         <div className="relative z-10 max-w-lg">
           <p className="mb-4 text-sm font-semibold uppercase tracking-[0.25em] text-cyan-300">
-            Customer Support Portal
+            Sistem Tiket Internal
           </p>
 
           <h2 className="text-5xl font-bold leading-tight">
-            We are here to help you.
+            Solusi Cepat, Kolaborasi Tepat.
           </h2>
 
           <p className="mt-6 max-w-md leading-8 text-slate-300">
-            Platform terintegrasi untuk mengelola pengaduan,
-            memantau proses penanganan, dan meningkatkan
-            kualitas layanan PT Informatics OASE.
+            Platform terpadu PT Informatics OASE untuk mempercepat respon
+            operasional, penanganan kendala sistem, dan koordinasi antar
+            unit kerja secara transparan.
           </p>
 
           <div className="mt-9 flex flex-wrap gap-3">
-            <span className="rounded-full border border-white/20 px-5 py-2 text-sm">
-              12DCO
+            <span className="rounded-full border border-white/20 px-5 py-2 text-sm text-slate-200">
+              Respon Terukur
             </span>
-            <span className="rounded-full border border-white/20 px-5 py-2 text-sm">
-              HRmatics
+            <span className="rounded-full border border-white/20 px-5 py-2 text-sm text-slate-200">
+              Monitoring Real-time
+            </span>
+            <span className="rounded-full border border-white/20 px-5 py-2 text-sm text-slate-200">
+              Kolaborasi Divisi
             </span>
           </div>
         </div>
 
         <div className="relative z-10 text-sm text-slate-400">
-          © 2026 PT Informatics OASE. All rights reserved.
+          © 2026 PT Informatics OASE. Seluruh hak cipta dilindungi.
         </div>
       </section>
 
@@ -152,16 +155,16 @@ return;
 
             <div className="mb-8">
               <p className="text-sm font-semibold text-blue-600">
-                Welcome Back
+                Selamat Datang Kembali
               </p>
 
               <h2 className="mt-2 text-3xl font-bold text-slate-800">
-                Sign In
+                Masuk ke Akun Anda
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Masukkan email dan password untuk mengakses
-                aplikasi Ticketing OASE.
+                Silakan masukkan kredensial akun kerja Anda untuk mulai
+                mengelola tiket.
               </p>
             </div>
 
@@ -172,7 +175,7 @@ return;
                   htmlFor="email"
                   className="mb-2 block text-sm font-semibold text-slate-700"
                 >
-                  Email
+                  Email Akun
                 </label>
 
                 <input
@@ -180,7 +183,7 @@ return;
                   type="email"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="Masukkan email"
+                  placeholder="nama@perusahaan.com"
                   autoComplete="username"
                   required
                   className="w-full rounded-xl border border-slate-300 px-4 py-3 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
@@ -192,7 +195,7 @@ return;
                   htmlFor="password"
                   className="mb-2 block text-sm font-semibold text-slate-700"
                 >
-                  Password
+                  Kata Sandi
                 </label>
 
                 <div className="relative">
@@ -201,7 +204,7 @@ return;
                     type={showPassword ? "text" : "password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Masukkan password"
+                    placeholder="Masukkan kata sandi"
                     autoComplete="current-password"
                     required
                     className="w-full rounded-xl border border-slate-300 px-4 py-3 pr-20 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-blue-500 focus:ring-4 focus:ring-blue-100"
@@ -212,17 +215,17 @@ return;
                     onClick={() => setShowPassword(!showPassword)}
                     className="absolute right-4 top-1/2 -translate-y-1/2 text-xs font-semibold text-blue-600 hover:text-blue-800"
                   >
-                    {showPassword ? "Sembunyikan" : "Lihat"}
+                    {showPassword ? "Sembunyikan" : "Tampilkan"}
                   </button>
                 </div>
               </div>
 
-                            <div className="flex justify-end">
+              <div className="flex justify-end">
                 <Link
                   href="/forgot-password"
                   className="text-sm font-semibold text-blue-600 hover:text-blue-800"
                 >
-                  Lupa Password?
+                  Lupa Kata Sandi?
                 </Link>
               </div>
 
@@ -242,7 +245,7 @@ return;
                 >
                   {successMessage}
                   <p className="mt-1 text-xs">
-                    Sesi login tersimpan. Dashboard akan dibuka pada tahap berikutnya.
+                    Sesi login berhasil. Mengarahkan ke dashboard...
                   </p>
                 </div>
               )}
@@ -252,18 +255,18 @@ return;
                 disabled={loading}
                 className="w-full rounded-xl bg-[#102C46] py-3.5 font-semibold text-white shadow-lg shadow-blue-950/15 transition hover:bg-blue-900 disabled:cursor-not-allowed disabled:opacity-60"
               >
-                {loading ? "Memproses..." : "Sign In"}
+                {loading ? "Memproses..." : "Masuk ke Dashboard"}
               </button>
             </form>
 
             <p className="mt-8 text-center text-xs leading-5 text-slate-400">
-              Akses aplikasi hanya diberikan kepada pengguna
-              yang telah didaftarkan oleh Admin.
+              Belum memiliki akun atau terkendala akses? Silakan hubungi tim
+              Administrator.
             </p>
           </div>
 
           <p className="mt-6 text-center text-xs text-slate-400">
-            PT Informatics OASE · Ticketing Portal
+            PT Informatics OASE · Portal Tiket Internal
           </p>
         </div>
       </section>

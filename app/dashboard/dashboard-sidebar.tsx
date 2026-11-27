@@ -2,6 +2,7 @@
 "use client";
 
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
@@ -9,6 +10,7 @@ import {
   ClipboardList,
   ArrowLeftRight,
   Users,
+  UserRound,
   LogOut,
 } from "lucide-react";
 
@@ -17,6 +19,8 @@ import { signOutAction } from "./actions";
 type DashboardSidebarProps = {
   role: string;
   divisionName: string | null;
+  fullName: string;
+  avatarUrl: string | null;
 };
 
 const managementNavigation = [
@@ -78,6 +82,8 @@ const roleLabels: Record<string, string> = {
 export default function DashboardSidebar({
   role,
   divisionName,
+  fullName,
+  avatarUrl,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
 
@@ -85,7 +91,13 @@ export default function DashboardSidebar({
     divisionName ===
     "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
 
-  const navigation =
+  const profileItem = {
+    label: "Profil Saya",
+    href: "/dashboard/profile",
+    icon: UserRound,
+  };
+
+  const baseNavigation =
     role === "super_admin"
       ? managementNavigation
       : role === "direktur"
@@ -105,7 +117,11 @@ export default function DashboardSidebar({
             ]
           : [];
 
+  const navigation =
+    baseNavigation.length > 0 ? [...baseNavigation, profileItem] : [];
+
   const roleLabel = roleLabels[role] ?? "Pengguna";
+  const initialLetter = fullName.trim().charAt(0).toUpperCase() || "U";
 
   return (
     <aside className="sticky top-0 flex h-screen w-64 shrink-0 flex-col border-r border-slate-200 bg-white">
@@ -151,12 +167,33 @@ export default function DashboardSidebar({
       </div>
 
       <div className="mt-auto border-t border-slate-200 p-5">
-        <p className="text-xs text-slate-400">
-          Masuk sebagai
-        </p>
-        <p className="mt-1 text-sm font-semibold capitalize text-slate-700">
-          {roleLabel}
-        </p>
+        <Link
+          href="/dashboard/profile"
+          className="flex items-center gap-3 rounded-xl p-2 -mx-2 transition hover:bg-slate-50"
+        >
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-blue-50 text-sm font-bold text-blue-700">
+            {avatarUrl ? (
+              <Image
+                src={avatarUrl}
+                alt={`Foto profil ${fullName}`}
+                width={40}
+                height={40}
+                unoptimized
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              initialLetter
+            )}
+          </div>
+          <div className="min-w-0">
+            <p className="truncate text-sm font-semibold text-slate-700">
+              {fullName}
+            </p>
+            <p className="text-xs text-slate-400">
+              {roleLabel}
+            </p>
+          </div>
+        </Link>
 
         <form action={signOutAction} className="mt-4">
           <button
