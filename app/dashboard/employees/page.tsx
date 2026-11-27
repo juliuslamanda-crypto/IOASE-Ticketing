@@ -6,6 +6,7 @@ import { Users, UserPlus } from "lucide-react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import EmployeeTable from "./employee-table";
 
 function Loading() {
   return (
@@ -14,13 +15,6 @@ function Loading() {
     </div>
   );
 }
-
-const roleLabels: Record<string, string> = {
-  super_admin: "Super Admin",
-  direktur: "Direktur",
-  manager: "Manager",
-  staff: "Staff",
-};
 
 export default function EmployeesPage() {
   return (
@@ -159,75 +153,22 @@ async function EmployeesContent() {
               </p>
             </div>
           ) : (
-            <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[1100px] text-left text-sm">
-                  <thead className="bg-slate-50 text-xs uppercase text-slate-500">
-                    <tr>
-                      <th className="px-5 py-4">Nama Pegawai</th>
-                      <th className="px-5 py-4">Email</th>
-                      <th className="px-5 py-4">Peran</th>
-                      <th className="px-5 py-4">Unit Kerja</th>
-                      <th className="px-5 py-4">NIP</th>
-                      <th className="px-5 py-4">Jabatan</th>
-                      <th className="px-5 py-4">Status</th>
-                    </tr>
-                  </thead>
-
-                  <tbody className="divide-y divide-slate-100">
-                    {employeeRows.map((employee) => (
-                      <tr key={employee.id} className="align-top">
-                        <td className="px-5 py-4 font-semibold text-slate-700">
-                          {employee.full_name}
-                        </td>
-
-                        <td className="px-5 py-4 text-slate-600">
-                          {emailMap.get(employee.id) ?? "-"}
-                        </td>
-
-                        <td className="px-5 py-4 text-slate-600">
-                          {roleLabels[employee.role] ?? employee.role}
-                        </td>
-
-                        <td className="px-5 py-4 text-slate-600">
-                          {employee.division_id
-                            ? divisionMap.get(employee.division_id) ?? "-"
-                            : "-"}
-                        </td>
-
-                        <td className="px-5 py-4 text-slate-600">
-                          {employee.employee_number || "-"}
-                        </td>
-
-                        <td className="px-5 py-4 text-slate-600">
-                          {employee.position || "-"}
-                        </td>
-
-                        <td className="px-5 py-4">
-                          <div className="flex flex-col items-start gap-1">
-                            <span
-                              className={`rounded-full px-3 py-1 text-xs font-medium ${
-                                employee.is_active
-                                  ? "bg-green-100 text-green-700"
-                                  : "bg-red-100 text-red-700"
-                              }`}
-                            >
-                              {employee.is_active ? "Aktif" : "Nonaktif"}
-                            </span>
-
-                            {employee.must_change_password && (
-                              <span className="text-xs text-amber-600">
-                                Menunggu ganti password
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+            <EmployeeTable
+              currentUserId={user.id}
+              employees={employeeRows.map((employee) => ({
+                id: employee.id,
+                fullName: employee.full_name,
+                email: emailMap.get(employee.id) ?? "-",
+                role: employee.role,
+                divisionName: employee.division_id
+                  ? divisionMap.get(employee.division_id) ?? "-"
+                  : "-",
+                employeeNumber: employee.employee_number || "-",
+                position: employee.position || "-",
+                isActive: employee.is_active,
+                mustChangePassword: employee.must_change_password,
+              }))}
+            />
           )}
 
           <footer className="pb-4 text-center text-xs text-slate-400">
