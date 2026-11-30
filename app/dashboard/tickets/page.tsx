@@ -141,6 +141,18 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
     }
   }
 
+  // Menghitung posisi antrean untuk tiket berstatus 'new'
+  const { data: waitingTickets } = await supabase
+    .from("tickets")
+    .select("id, created_at")
+    .eq("status", "new")
+    .order("created_at", { ascending: true });
+
+  const queuePositionMap = new Map<string, number>();
+  (waitingTickets ?? []).forEach((item, index) => {
+    queuePositionMap.set(item.id, index + 1);
+  });
+
   const tickets: TicketListItem[] = rawTickets.map((ticket) => ({
     id: ticket.id,
     ticket_number: ticket.ticket_number,
@@ -152,6 +164,7 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
       ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
       : null,
     created_at: ticket.created_at,
+    queue_position: queuePositionMap.get(ticket.id) ?? null,
   }));
 
   return (

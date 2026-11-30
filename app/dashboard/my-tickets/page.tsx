@@ -97,6 +97,20 @@ async function MyTicketsContent() {
 
   const ticketList = tickets ?? [];
 
+  // Mengambil seluruh tiket berstatus 'new' untuk menghitung posisi antrean secara global
+  const { data: waitingTickets } = await supabase
+    .from("tickets")
+    .select("id, created_at")
+    .eq("status", "new")
+    .order("created_at", { ascending: true });
+
+  const waitingList = waitingTickets ?? [];
+  const queuePositionMap = new Map<string, number>();
+
+  waitingList.forEach((waitingTicket, index) => {
+    queuePositionMap.set(waitingTicket.id, index + 1);
+  });
+
   const handlerIds = [
     ...new Set(
       ticketList
@@ -232,11 +246,19 @@ async function MyTicketsContent() {
                         </td>
 
                         <td className="whitespace-nowrap px-6 py-4">
-                          <span
-                            className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
-                          >
-                            {status.label}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <span
+                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
+                            >
+                              {status.label}
+                            </span>
+
+                            {ticket.status === "new" && queuePositionMap.has(ticket.id) && (
+                              <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 shadow-sm">
+                                Antrean #{queuePositionMap.get(ticket.id)}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="whitespace-nowrap px-6 py-4 text-xs text-slate-500">

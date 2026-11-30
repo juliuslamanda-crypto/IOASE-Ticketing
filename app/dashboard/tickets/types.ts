@@ -7,4 +7,5 @@ export type TicketListItem = {
   creator_name: string;
   handler_name: string | null;
   created_at: string;
+  queue_position?: number | null;
 };

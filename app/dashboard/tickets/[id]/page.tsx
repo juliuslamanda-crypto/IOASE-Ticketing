@@ -135,6 +135,7 @@ async function TicketDetailContent({
     statusResult,
     profilesResult,
     divisionsResult,
+    waitingTicketsResult,
   ] = await Promise.all([
     supabase
       .from("ticket_assignments")
@@ -161,7 +162,21 @@ async function TicketDetailContent({
     supabase
       .from("divisions")
       .select("id, division_name, is_active"),
+
+    // Menghitung posisi antrean jika statusnya 'new'
+    ticket.status === "new"
+      ? supabase
+          .from("tickets")
+          .select("id")
+          .eq("status", "new")
+          .lte("created_at", ticket.created_at)
+      : Promise.resolve({ data: [] }),
   ]);
+
+  const queuePosition =
+    ticket.status === "new" && waitingTicketsResult.data
+      ? waitingTicketsResult.data.length
+      : null;
 
   const dataError = [
     assignmentResult.error,
@@ -325,6 +340,41 @@ async function TicketDetailContent({
       </header>
 
       <div className="mx-auto max-w-7xl space-y-6 p-6 lg:p-9">
+        {/* BANNER POSISI ANTREAN (HANYA UNTUK PEMBUAT TIKET SAAT STATUS MASIH 'NEW') */}
+        {ticket.status === "new" && queuePosition !== null && ticket.created_by_user_id === user.id && (
+          <div className="flex flex-col gap-4 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-6 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-start gap-4">
+              <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-blue-600 font-bold text-white shadow-md shadow-blue-500/20">
+                <Clock size={24} />
+              </div>
+              <div>
+                <div className="flex items-center gap-2">
+                  <h3 className="font-bold text-slate-800">
+                    Tiket Anda Sedang Mengantre
+                  </h3>
+                  <span className="rounded-full bg-blue-600 px-3 py-0.5 text-xs font-bold text-white">
+                    Antrean #{queuePosition}
+                  </span>
+                </div>
+                <p className="mt-1 text-sm text-slate-600">
+                  {queuePosition === 1 ? (
+                    <>Tiket Anda berada di urutan terdepan dan akan segera diambil oleh petugas teknik.</>
+                  ) : (
+                    <>
+                      Terdapat <strong className="text-slate-800">{queuePosition - 1} tiket</strong> di
+                      depan Anda. Urutan antrean otomatis maju saat tiket sebelumnya mulai ditangani.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            <div className="rounded-xl border border-blue-200/60 bg-white/80 px-4 py-2.5 text-center shadow-xs backdrop-blur-xs">
+              <p className="text-xs font-medium text-slate-500">Posisi Antrean</p>
+              <p className="text-2xl font-black text-blue-700">#{queuePosition}</p>
+            </div>
+          </div>
+        )}
         {/* INFORMASI TIKET */}
         <section className="grid gap-6 lg:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm lg:col-span-2">
