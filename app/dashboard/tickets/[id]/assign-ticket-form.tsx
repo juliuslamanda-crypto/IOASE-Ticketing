@@ -3,16 +3,22 @@
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ClipboardCheck, LoaderCircle } from "lucide-react";
+import { ClipboardCheck, LoaderCircle, AlertTriangle } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/client";
 
 type AssignTicketFormProps = {
   ticketId: string;
+  isQueueLocked?: boolean;
+  lockingTicketNumber?: string | null;
+  isUrgent?: boolean;
 };
 
 export default function AssignTicketForm({
   ticketId,
+  isQueueLocked = false,
+  lockingTicketNumber = null,
+  isUrgent = false,
 }: AssignTicketFormProps) {
   const router = useRouter();
 
@@ -73,16 +79,43 @@ export default function AssignTicketForm({
         </div>
 
         <div>
-          <h2 className="font-bold text-slate-800">
-            Ambil Tiket
-          </h2>
+          <div className="flex items-center gap-2">
+            <h2 className="font-bold text-slate-800">
+              Ambil Tiket
+            </h2>
+            {isUrgent && (
+              <span className="rounded-full bg-red-100 px-2.5 py-0.5 text-xs font-bold text-red-700">
+                Prioritas Urgent
+              </span>
+            )}
+          </div>
           <p className="mt-1 text-xs text-slate-500">
             Ambil tiket ini untuk mulai melakukan penanganan.
           </p>
         </div>
       </div>
 
-      <form onSubmit={handleAssign} className="mt-6 space-y-5">
+      {isQueueLocked ? (
+        <div className="mt-6 rounded-xl border border-amber-200 bg-amber-50 p-5">
+          <div className="flex items-start gap-3">
+            <AlertTriangle className="mt-0.5 shrink-0 text-amber-600" size={19} />
+            <div>
+              <h3 className="font-bold text-amber-900">
+                Antrean FIFO Terkunci
+              </h3>
+              <p className="mt-1 text-sm text-amber-800 leading-6">
+                Tiket ini belum dapat diambil karena terdapat tiket yang mengantre lebih awal
+                {lockingTicketNumber && (
+                  <> (<strong className="font-semibold text-amber-950">{lockingTicketNumber}</strong>)</>
+                )}.
+                Sesuai kebijakan antrean (FIFO), harap ambil dan selesaikan tiket antrean terdepan terlebih dahulu,
+                kecuali tiket darurat berprioritas <strong>Urgent</strong>.
+              </p>
+            </div>
+          </div>
+        </div>
+      ) : (
+        <form onSubmit={handleAssign} className="mt-6 space-y-5">
         <div>
           <label
             htmlFor="assignment-note"
@@ -148,6 +181,7 @@ export default function AssignTicketForm({
           </button>
         </div>
       </form>
+      )}
     </section>
   );
 }

@@ -5,6 +5,7 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, Ticket } from "lucide-react";
+import { parseTicketPriority, priorityConfig } from "@/lib/ticket-priority";
 
 const statusConfig: Record<
   string,
@@ -84,7 +85,7 @@ async function MyTicketsContent() {
   const { data: tickets, error: ticketError } = await supabase
     .from("tickets")
     .select(
-      "id, ticket_number, subject, status, current_helpdesk_id, created_at"
+      "id, ticket_number, subject, description, status, current_helpdesk_id, created_at"
     )
     .eq("created_by_user_id", user.id)
     .order("created_at", { ascending: false });
@@ -202,6 +203,9 @@ async function MyTicketsContent() {
                       Perihal
                     </th>
                     <th className="px-6 py-4 font-semibold">
+                      Prioritas
+                    </th>
+                    <th className="px-6 py-4 font-semibold">
                       Petugas Penanganan
                     </th>
                     <th className="px-6 py-4 font-semibold">
@@ -237,6 +241,29 @@ async function MyTicketsContent() {
                           <p className="truncate font-medium text-slate-700">
                             {ticket.subject}
                           </p>
+                        </td>
+
+                        <td className="whitespace-nowrap px-6 py-4">
+                          {(() => {
+                            const { priority } = parseTicketPriority(
+                              (ticket as unknown as { priority?: string }).priority,
+                              ticket.description
+                            );
+                            return (
+                              <span
+                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                                  priorityConfig[priority].badgeClass
+                                }`}
+                              >
+                                <span
+                                  className={`h-1.5 w-1.5 rounded-full ${
+                                    priorityConfig[priority].dotClass
+                                  }`}
+                                />
+                                {priorityConfig[priority].label}
+                              </span>
+                            );
+                          })()}
                         </td>
 
                         <td className="whitespace-nowrap px-6 py-4 text-slate-600">

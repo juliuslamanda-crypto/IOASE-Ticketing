@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, type ChangeEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -10,7 +10,30 @@ import {
   Send,
   AlertCircle,
   X,
+  Paperclip,
+  FileText,
+  Image as ImageIcon,
 } from "lucide-react";
+import {
+  formatProgressNoteWithAttachments,
+  formatFileSize,
+  type TicketAttachmentItem,
+} from "@/lib/ticket-attachments";
+
+const MAX_ATTACHMENTS = 3;
+const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
+const ALLOWED_EXTENSIONS = [
+  ".jpg",
+  ".jpeg",
+  ".png",
+  ".webp",
+  ".pdf",
+  ".docx",
+  ".xlsx",
+  ".csv",
+  ".txt",
+  ".log",
+];
 
 type TicketStatus =
   | "assigned"
@@ -43,16 +66,56 @@ export default function TicketHandlingPanel({
 }: Props) {
   const router = useRouter();
   const supabase = createClient();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [description, setDescription] = useState("");
+  const [files, setFiles] = useState<File[]>([]);
   const [loadingNote, setLoadingNote] = useState(false);
   const [loadingStatus, setLoadingStatus] = useState(false);
+  const [uploadStatus, setUploadStatus] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
 
   const canAddNote =
     status === "assigned" || status === "in_progress";
+
+  const handleFileSelect = (event: ChangeEvent<HTMLInputElement>) => {
+    if (!event.target.files) return;
+    setError("");
+
+    const selectedList = Array.from(event.target.files);
+    const validFiles: File[] = [];
+
+    for (const file of selectedList) {
+      const ext = "." + file.name.split(".").pop()?.toLowerCase();
+      if (!ALLOWED_EXTENSIONS.includes(ext)) {
+        setError(`Format file "${file.name}" tidak diizinkan. Gunakan JPG, PNG, WEBP, PDF, DOCX, XLSX, CSV, atau TXT.`);
+        return;
+      }
+
+      if (file.size > MAX_FILE_SIZE) {
+        setError(`Ukuran file "${file.name}" melebihi batas 5 MB.`);
+        return;
+      }
+
+      validFiles.push(file);
+    }
+
+    if (files.length + validFiles.length > MAX_ATTACHMENTS) {
+      setError(`Maksimal ${MAX_ATTACHMENTS} file lampiran bukti.`);
+      return;
+    }
+
+    setFiles((prev) => [...prev, ...validFiles]);
+    if (fileInputRef.current) {
+      fileInputRef.current.value = "";
+    }
+  };
+
+  const removeFile = (index: number) => {
+    setFiles((prev) => prev.filter((_, i) => i !== index));
+  };
 
   const handleAddNote = async () => {
     const trimmedDescription = description.trim();
@@ -65,6 +128,7 @@ export default function TicketHandlingPanel({
     setLoadingNote(true);
     setError("");
     setMessage("");
+    setUploadStatus("");
 
     try {
       const {
@@ -76,18 +140,61 @@ export default function TicketHandlingPanel({
         throw new Error("Sesi pengguna tidak ditemukan.");
       }
 
+      // Upload file lampiran bukti jika ada
+      const uploadedAttachments: TicketAttachmentItem[] = [];
+      if (files.length > 0) {
+        setUploadStatus("Mengunggah lampiran bukti penanganan...");
+
+        for (let i = 0; i < files.length; i++) {
+          const file = files[i];
+          const fileExt = file.name.split(".").pop() || "bin";
+          const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
+          const filePath = `progress_${user.id}/${Date.now()}_${i}_${safeName}`;
+
+          const { error: uploadError } = await supabase.storage
+            .from("ticket-attachments")
+            .upload(filePath, file, {
+              cacheControl: "3600",
+              upsert: false,
+            });
+
+          if (uploadError) {
+            console.error("Progress attachment upload error:", uploadError);
+            throw new Error(`Gagal mengunggah file "${file.name}": ${uploadError.message}`);
+          }
+
+          const { data: publicUrlData } = supabase.storage
+            .from("ticket-attachments")
+            .getPublicUrl(filePath);
+
+          uploadedAttachments.push({
+            name: file.name,
+            url: publicUrlData.publicUrl,
+            size: file.size,
+            type: file.type || `application/${fileExt}`,
+          });
+        }
+      }
+
+      const finalProgressDescription = formatProgressNoteWithAttachments(
+        trimmedDescription,
+        uploadedAttachments
+      );
+
       const { error: insertError } = await supabase
         .from("ticket_updates")
         .insert({
           ticket_id: ticketId,
           author_user_id: user.id,
-          progress_description: trimmedDescription,
+          progress_description: finalProgressDescription,
         });
 
       if (insertError) throw insertError;
 
       setDescription("");
-      setMessage("Catatan progres berhasil ditambahkan.");
+      setFiles([]);
+      setUploadStatus("");
+      setMessage("Catatan perkembangan dan bukti berhasil ditambahkan.");
       router.refresh();
     } catch (err) {
       setError(
@@ -97,6 +204,7 @@ export default function TicketHandlingPanel({
       );
     } finally {
       setLoadingNote(false);
+      setUploadStatus("");
     }
   };
 
@@ -164,6 +272,73 @@ export default function TicketHandlingPanel({
               placeholder="Tuliskan perkembangan penanganan tiket..."
               className="w-full rounded-xl border border-slate-300 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
             />
+
+            {/* LAMPIRAN BUKTI (FILE / SCREENSHOT) */}
+            <div className="mt-3">
+              <input
+                ref={fileInputRef}
+                type="file"
+                multiple
+                accept=".jpg,.jpeg,.png,.webp,.pdf,.docx,.xlsx,.csv,.txt,.log"
+                onChange={handleFileSelect}
+                className="hidden"
+              />
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={loadingNote || files.length >= MAX_ATTACHMENTS}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 disabled:opacity-50"
+                >
+                  <Paperclip size={14} className="text-slate-500" />
+                  <span>Lampirkan Bukti / Foto ({files.length}/{MAX_ATTACHMENTS})</span>
+                </button>
+                <span className="text-[11px] text-slate-400">
+                  Maks. 3 file (gambar / dokumen, maks 5MB)
+                </span>
+              </div>
+
+              {/* DAFTAR FILE TERPILIH */}
+              {files.length > 0 && (
+                <div className="mt-2.5 flex flex-wrap gap-2">
+                  {files.map((file, idx) => {
+                    const isImg = file.type.startsWith("image/");
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs text-slate-700 shadow-2xs"
+                      >
+                        {isImg ? (
+                          <ImageIcon size={14} className="text-blue-500" />
+                        ) : (
+                          <FileText size={14} className="text-slate-500" />
+                        )}
+                        <span className="max-w-[140px] truncate font-medium">
+                          {file.name}
+                        </span>
+                        <span className="text-[10px] text-slate-400">
+                          ({formatFileSize(file.size)})
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeFile(idx)}
+                          className="ml-1 text-slate-400 hover:text-red-500"
+                        >
+                          <X size={13} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {uploadStatus && (
+              <p className="mt-2 text-xs font-medium text-blue-600 animate-pulse">
+                {uploadStatus}
+              </p>
+            )}
 
             <button
               type="button"

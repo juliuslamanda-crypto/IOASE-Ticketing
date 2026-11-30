@@ -6,13 +6,18 @@ import { notFound, redirect } from "next/navigation";
 import {
   ArrowLeft,
   UserRound,
-  Calendar,
   ClipboardList,
   Clock,
   ArrowRightLeft,
+  Paperclip,
+  Download,
+  ExternalLink,
+  FileText,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
+import { parseTicketPriority, priorityConfig } from "@/lib/ticket-priority";
+import { parseTicketAttachments, formatFileSize } from "@/lib/ticket-attachments";
 import AssignTicketForm from "./assign-ticket-form";
 import RequestTransferForm from "./request-transfer-form";
 import TicketHandlingPanel from "./ticket-handling-panel";
@@ -163,20 +168,42 @@ async function TicketDetailContent({
       .from("divisions")
       .select("id, division_name, is_active"),
 
-    // Menghitung posisi antrean jika statusnya 'new'
+    // Mengambil antrean terdepan dan seluruh tiket berstatus 'new'
     ticket.status === "new"
       ? supabase
           .from("tickets")
-          .select("id")
+          .select("id, ticket_number, created_at")
           .eq("status", "new")
-          .lte("created_at", ticket.created_at)
+          .order("created_at", { ascending: true })
       : Promise.resolve({ data: [] }),
   ]);
 
-  const queuePosition =
-    ticket.status === "new" && waitingTicketsResult.data
-      ? waitingTicketsResult.data.length
-      : null;
+  const allWaiting = waitingTicketsResult.data ?? [];
+  const currentTicketIndex = allWaiting.findIndex((t) => t.id === ticket.id);
+  const queuePosition = currentTicketIndex !== -1 ? currentTicketIndex + 1 : null;
+  const firstWaitingTicket = allWaiting.length > 0 ? allWaiting[0] : null;
+
+  // Cek prioritas tiket dan lampiran kendala
+  const { attachments, cleanDescription: rawDescriptionWithoutAttachments } =
+    parseTicketAttachments(ticket.description);
+
+  const { priority: ticketPriority, cleanDescription } = parseTicketPriority(
+    (ticket as unknown as { priority?: string }).priority,
+    rawDescriptionWithoutAttachments
+  );
+  const isUrgent = ticketPriority === "urgent";
+
+  // Strict FIFO: jika tiket ini bukan urutan pertama dan bukan urgent, maka kunci tombol ambil tiket
+  const isQueueLocked =
+    ticket.status === "new" &&
+    !isUrgent &&
+    queuePosition !== null &&
+    queuePosition > 1 &&
+    firstWaitingTicket !== null;
+
+  const lockingTicketNumber = isQueueLocked && firstWaitingTicket
+    ? firstWaitingTicket.ticket_number
+    : null;
 
   const dataError = [
     assignmentResult.error,
@@ -270,13 +297,18 @@ async function TicketDetailContent({
 
   // Riwayat perkembangan penanganan.
   const handlingTimeline = [
-    ...updates.map((item) => ({
-      id: `update-${item.id}`,
-      type: "update" as const,
-      description: item.progress_description,
-      authorId: item.author_user_id,
-      date: item.created_at,
-    })),
+    ...updates.map((item) => {
+      const { attachments: noteAttachments, cleanDescription: noteText } =
+        parseTicketAttachments(item.progress_description);
+      return {
+        id: `update-${item.id}`,
+        type: "update" as const,
+        description: noteText,
+        attachments: noteAttachments,
+        authorId: item.author_user_id,
+        date: item.created_at,
+      };
+    }),
 
     ...statusHistory.map((item) => ({
       id: `status-${item.id}`,
@@ -291,6 +323,7 @@ async function TicketDetailContent({
           }`
         : statusConfig[item.new_status]?.label ??
           item.new_status,
+      attachments: [],
       authorId: item.changed_by_user_id,
       date: item.changed_at,
     })),
@@ -318,9 +351,23 @@ async function TicketDetailContent({
 
         <div className="mt-4 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-xs font-semibold text-blue-600">
-              DETAIL TIKET
-            </p>
+            <div className="flex items-center gap-2">
+              <p className="text-xs font-semibold text-blue-600">
+                DETAIL TIKET
+              </p>
+              <span
+                className={`inline-flex items-center gap-1 rounded-md border px-2 py-0.5 text-xs font-semibold ${
+                  priorityConfig[ticketPriority].badgeClass
+                }`}
+              >
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    priorityConfig[ticketPriority].dotClass
+                  }`}
+                />
+                Prioritas {priorityConfig[ticketPriority].label}
+              </span>
+            </div>
 
             <h1 className="mt-1 text-2xl font-bold text-slate-800">
               {ticket.ticket_number}
@@ -398,9 +445,93 @@ async function TicketDetailContent({
               </p>
 
               <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-600">
-                {ticket.description}
+                {cleanDescription}
               </p>
             </div>
+
+            {/* LAMPIRAN KENDALA */}
+            {attachments.length > 0 && (
+              <div className="mt-6 border-t border-slate-100 pt-6">
+                <div className="flex items-center gap-2">
+                  <Paperclip size={16} className="text-slate-400" />
+                  <p className="text-xs font-semibold uppercase text-slate-400">
+                    Lampiran Kendala ({attachments.length})
+                  </p>
+                </div>
+
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                  {attachments.map((file, idx) => {
+                    const isImg = file.type?.startsWith("image/");
+                    return (
+                      <div
+                        key={idx}
+                        className="group flex flex-col justify-between overflow-hidden rounded-xl border border-slate-200 bg-slate-50/60 p-3 transition hover:border-blue-300 hover:bg-blue-50/30"
+                      >
+                        <div className="flex items-start gap-3">
+                          {isImg ? (
+                            <a
+                              href={file.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-white"
+                            >
+                              {/* eslint-disable-next-line @next/next/no-img-element */}
+                              <img
+                                src={file.url}
+                                alt={file.name}
+                                className="h-full w-full object-cover transition duration-200 group-hover:scale-105"
+                              />
+                            </a>
+                          ) : (
+                            <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-blue-600">
+                              <FileText size={24} />
+                            </div>
+                          )}
+
+                          <div className="min-w-0 flex-1">
+                            <p
+                              className="truncate text-xs font-semibold text-slate-800"
+                              title={file.name}
+                            >
+                              {file.name}
+                            </p>
+                            <p className="mt-0.5 text-[11px] text-slate-400">
+                              {formatFileSize(file.size)}
+                            </p>
+                            <span className="mt-1 inline-block rounded bg-slate-200/70 px-1.5 py-0.5 text-[10px] font-medium text-slate-600 uppercase">
+                              {file.name.split(".").pop() || "file"}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="mt-3 flex items-center justify-end gap-2 border-t border-slate-200/60 pt-2 text-xs">
+                          <a
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-blue-600 hover:text-blue-800"
+                          >
+                            <ExternalLink size={13} />
+                            <span>Buka</span>
+                          </a>
+                          <span className="text-slate-300">•</span>
+                          <a
+                            href={file.url}
+                            download={file.name}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="inline-flex items-center gap-1 font-medium text-slate-600 hover:text-slate-900"
+                          >
+                            <Download size={13} />
+                            <span>Unduh</span>
+                          </a>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4">
@@ -466,7 +597,12 @@ async function TicketDetailContent({
 
         {/* FORM AMBIL TIKET */}
         {canClaimTicket && (
-          <AssignTicketForm ticketId={ticket.id} />
+          <AssignTicketForm
+            ticketId={ticket.id}
+            isQueueLocked={isQueueLocked}
+            lockingTicketNumber={lockingTicketNumber}
+            isUrgent={isUrgent}
+          />
         )}
 
         {/* PANEL PENANGANAN */}
@@ -624,6 +760,68 @@ async function TicketDetailContent({
                   <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-700">
                     {item.description}
                   </p>
+
+                  {/* LAMPIRAN BUKTI PADA CATATAN PROGRES */}
+                  {item.attachments && item.attachments.length > 0 && (
+                    <div className="mt-3 flex flex-wrap gap-2 pt-2 border-t border-slate-200/60">
+                      {item.attachments.map((file, fileIdx) => {
+                        const isImg = file.type?.startsWith("image/");
+                        return (
+                          <div
+                            key={fileIdx}
+                            className="flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs shadow-2xs"
+                          >
+                            {isImg ? (
+                              <a
+                                href={file.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="relative block h-7 w-7 shrink-0 overflow-hidden rounded border border-slate-200 bg-slate-50"
+                              >
+                                {/* eslint-disable-next-line @next/next/no-img-element */}
+                                <img
+                                  src={file.url}
+                                  alt={file.name}
+                                  className="h-full w-full object-cover"
+                                />
+                              </a>
+                            ) : (
+                              <FileText size={15} className="text-blue-600" />
+                            )}
+
+                            <div className="flex flex-col">
+                              <span className="max-w-[140px] truncate font-medium text-slate-800" title={file.name}>
+                                {file.name}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                {formatFileSize(file.size)}
+                              </span>
+                            </div>
+
+                            <a
+                              href={file.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="ml-1 text-slate-400 hover:text-blue-600"
+                              title="Buka lampiran"
+                            >
+                              <ExternalLink size={13} />
+                            </a>
+                            <a
+                              href={file.url}
+                              download={file.name}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-slate-400 hover:text-slate-700"
+                              title="Unduh lampiran"
+                            >
+                              <Download size={13} />
+                            </a>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
 
                   <p className="mt-3 text-xs text-slate-400">
                     {profileMap.get(item.authorId)?.full_name ?? "-"}

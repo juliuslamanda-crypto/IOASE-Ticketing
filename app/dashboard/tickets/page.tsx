@@ -4,6 +4,7 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
+import { parseTicketPriority } from "@/lib/ticket-priority";
 import TicketTable from "./ticket-table";
 import type { TicketListItem } from "./types";
 
@@ -80,7 +81,7 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
   const { data: ticketData, error: ticketError } = await supabase
     .from("tickets")
     .select(
-      "id, ticket_number, subject, status, created_by_user_id, current_helpdesk_id, created_at"
+      "id, ticket_number, subject, description, status, created_by_user_id, current_helpdesk_id, created_at"
     )
     .order("created_at", { ascending: false })
     .limit(100);
@@ -99,10 +100,12 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
     id: string;
     ticket_number: string;
     subject: string;
+    description: string;
     status: string;
     created_by_user_id: string;
     current_helpdesk_id: string | null;
     created_at: string;
+    priority?: string;
   };
 
   const rawTickets = (ticketData ?? []) as TicketRow[];
@@ -153,19 +156,24 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
     queuePositionMap.set(item.id, index + 1);
   });
 
-  const tickets: TicketListItem[] = rawTickets.map((ticket) => ({
-    id: ticket.id,
-    ticket_number: ticket.ticket_number,
-    subject: ticket.subject,
-    status: ticket.status,
-    creator_name:
-      profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan",
-    handler_name: ticket.current_helpdesk_id
-      ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
-      : null,
-    created_at: ticket.created_at,
-    queue_position: queuePositionMap.get(ticket.id) ?? null,
-  }));
+  const tickets: TicketListItem[] = rawTickets.map((ticket) => {
+    const { priority } = parseTicketPriority(ticket.priority, ticket.description);
+
+    return {
+      id: ticket.id,
+      ticket_number: ticket.ticket_number,
+      subject: ticket.subject,
+      status: ticket.status,
+      creator_name:
+        profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan",
+      handler_name: ticket.current_helpdesk_id
+        ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
+        : null,
+      created_at: ticket.created_at,
+      queue_position: queuePositionMap.get(ticket.id) ?? null,
+      priority,
+    };
+  });
 
   return (
     <div className="min-h-screen bg-slate-100">

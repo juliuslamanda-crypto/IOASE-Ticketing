@@ -9,6 +9,7 @@ import {
   Ticket,
 } from "lucide-react";
 import type { TicketListItem } from "./types";
+import { priorityConfig } from "@/lib/ticket-priority";
 
 type Props = {
   tickets: TicketListItem[];
@@ -36,6 +37,17 @@ const statuses: Record<string, { label: string; style: string }> = {
 export default function TicketTable({ tickets }: Props) {
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [priorityFilter, setPriorityFilter] = useState("all");
+  const [handlerFilter, setHandlerFilter] = useState("all");
+
+  // Kumpulan unik petugas penanganan yang ada pada tiket
+  const uniqueHandlers = useMemo(() => {
+    const handlers = new Set<string>();
+    tickets.forEach((t) => {
+      if (t.handler_name) handlers.add(t.handler_name);
+    });
+    return Array.from(handlers).sort();
+  }, [tickets]);
 
   const filteredTickets = useMemo(() => {
     return tickets.filter((ticket) => {
@@ -49,9 +61,20 @@ export default function TicketTable({ tickets }: Props) {
       const matchesStatus =
         statusFilter === "all" || ticket.status === statusFilter;
 
-      return matchesSearch && matchesStatus;
+      const matchesPriority =
+        priorityFilter === "all" ||
+        (ticket.priority ?? "medium") === priorityFilter;
+
+      const matchesHandler =
+        handlerFilter === "all"
+          ? true
+          : handlerFilter === "unassigned"
+          ? !ticket.handler_name
+          : ticket.handler_name === handlerFilter;
+
+      return matchesSearch && matchesStatus && matchesPriority && matchesHandler;
     });
-  }, [tickets, search, statusFilter]);
+  }, [tickets, search, statusFilter, priorityFilter, handlerFilter]);
 
   const formatDate = (date: string) =>
     new Intl.DateTimeFormat("id-ID", {
@@ -73,9 +96,9 @@ export default function TicketTable({ tickets }: Props) {
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex flex-wrap items-center gap-2.5">
           {/* SEARCH */}
-          <div className="relative">
+          <div className="relative min-w-[220px] flex-1 sm:w-64 sm:flex-initial">
             <Search
               size={17}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -85,15 +108,15 @@ export default function TicketTable({ tickets }: Props) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nomor tiket..."
-              className="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-10 pr-4 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 sm:w-72"
+              placeholder="Cari nomor, perihal, pembuat..."
+              className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500"
             />
           </div>
 
           {/* STATUS FILTER */}
           <div className="relative">
             <SlidersHorizontal
-              size={15}
+              size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
             />
 
@@ -105,7 +128,7 @@ export default function TicketTable({ tickets }: Props) {
                 backgroundColor: "#ffffff",
                 colorScheme: "light",
               }}
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-8 text-sm !text-slate-800 outline-none focus:border-blue-500 sm:w-40"
+              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-medium !text-slate-800 outline-none focus:border-blue-500 sm:w-36"
             >
               <option
                 value="all"
@@ -125,6 +148,104 @@ export default function TicketTable({ tickets }: Props) {
               ))}
             </select>
           </div>
+
+          {/* PRIORITY FILTER */}
+          <div className="relative">
+            <select
+              value={priorityFilter}
+              onChange={(e) => setPriorityFilter(e.target.value)}
+              style={{
+                color: "#1e293b",
+                backgroundColor: "#ffffff",
+                colorScheme: "light",
+              }}
+              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 px-3 pr-7 text-xs font-medium !text-slate-800 outline-none focus:border-blue-500 sm:w-36"
+            >
+              <option
+                value="all"
+                style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+              >
+                Semua Prioritas
+              </option>
+              <option
+                value="urgent"
+                style={{ color: "#991b1b", backgroundColor: "#ffffff", fontWeight: "bold" }}
+              >
+                🔴 Urgent
+              </option>
+              <option
+                value="high"
+                style={{ color: "#c2410c", backgroundColor: "#ffffff" }}
+              >
+                🟠 Tinggi (High)
+              </option>
+              <option
+                value="medium"
+                style={{ color: "#1d4ed8", backgroundColor: "#ffffff" }}
+              >
+                🔵 Sedang (Medium)
+              </option>
+              <option
+                value="low"
+                style={{ color: "#475569", backgroundColor: "#ffffff" }}
+              >
+                ⚪ Rendah (Low)
+              </option>
+            </select>
+          </div>
+
+          {/* HANDLER FILTER */}
+          {uniqueHandlers.length > 0 && (
+            <div className="relative">
+              <select
+                value={handlerFilter}
+                onChange={(e) => setHandlerFilter(e.target.value)}
+                style={{
+                  color: "#1e293b",
+                  backgroundColor: "#ffffff",
+                  colorScheme: "light",
+                }}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 px-3 pr-7 text-xs font-medium !text-slate-800 outline-none focus:border-blue-500 sm:w-40"
+              >
+                <option
+                  value="all"
+                  style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+                >
+                  Semua Petugas
+                </option>
+                <option
+                  value="unassigned"
+                  style={{ color: "#64748b", backgroundColor: "#ffffff" }}
+                >
+                  Belum diambil
+                </option>
+                {uniqueHandlers.map((name) => (
+                  <option
+                    key={name}
+                    value={name}
+                    style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+                  >
+                    {name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* RESET FILTER BUTTON (JIKA ADA FILTER AKTIF) */}
+          {(statusFilter !== "all" || priorityFilter !== "all" || handlerFilter !== "all" || search) && (
+            <button
+              onClick={() => {
+                setSearch("");
+                setStatusFilter("all");
+                setPriorityFilter("all");
+                setHandlerFilter("all");
+              }}
+              className="text-xs font-semibold text-blue-600 hover:text-blue-800 hover:underline px-2 py-1"
+            >
+              Reset
+            </button>
+          )}
         </div>
       </div>
 
@@ -148,6 +269,7 @@ export default function TicketTable({ tickets }: Props) {
               <tr>
                 <th className="px-5 py-4">Nomor Tiket</th>
                 <th className="px-5 py-4">Perihal</th>
+                <th className="px-5 py-4">Prioritas</th>
                 <th className="px-5 py-4">Pembuat Tiket</th>
                 <th className="px-5 py-4">Petugas Penanganan</th>
                 <th className="px-5 py-4">Status</th>
@@ -175,6 +297,23 @@ export default function TicketTable({ tickets }: Props) {
 
                     <td className="max-w-52 px-5 py-4 font-medium text-slate-700">
                       <p className="truncate">{ticket.subject}</p>
+                    </td>
+
+                    <td className="whitespace-nowrap px-5 py-4">
+                      {ticket.priority && (
+                        <span
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                            priorityConfig[ticket.priority].badgeClass
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              priorityConfig[ticket.priority].dotClass
+                            }`}
+                          />
+                          {priorityConfig[ticket.priority].label}
+                        </span>
+                      )}
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 text-slate-600">
