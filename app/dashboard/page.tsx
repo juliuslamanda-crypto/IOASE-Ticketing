@@ -10,6 +10,7 @@ import {
   Ticket,
   Clock3,
   CheckCircle2,
+  ArrowRight,
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
@@ -86,7 +87,7 @@ async function DashboardContent() {
 
   const { data: profile, error: profileError } = await supabase
     .from("profiles")
-    .select("full_name, role, is_active")
+    .select("full_name, role, is_active, division_id")
     .eq("id", user.id)
     .maybeSingle();
 
@@ -100,6 +101,26 @@ async function DashboardContent() {
   if (!roleLabel) {
     redirect("/");
   }
+
+  let isTechnicalEmployee = false;
+  if (["manager", "staff"].includes(profile.role) && profile.division_id) {
+    const { data: division } = await supabase
+      .from("divisions")
+      .select("division_name, is_active")
+      .eq("id", profile.division_id)
+      .maybeSingle();
+
+    isTechnicalEmployee =
+      division?.is_active === true &&
+      division.division_name ===
+        "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
+  }
+
+  const canAccessAllTickets =
+    ["super_admin", "direktur"].includes(profile.role) || isTechnicalEmployee;
+  const baseTicketListHref = canAccessAllTickets
+    ? "/dashboard/tickets"
+    : "/dashboard/my-tickets";
 
   const [
     totalResult,
@@ -203,6 +224,7 @@ async function DashboardContent() {
       icon: ClipboardList,
       iconClass: "bg-blue-50 text-blue-600",
       description: "Seluruh tiket yang dapat diakses",
+      href: baseTicketListHref,
     },
     {
       label: "Tiket Baru",
@@ -210,6 +232,7 @@ async function DashboardContent() {
       icon: CircleAlert,
       iconClass: "bg-sky-50 text-sky-600",
       description: "Menunggu diambil",
+      href: `${baseTicketListHref}?status=new`,
     },
     {
       label: "Ditugaskan",
@@ -217,6 +240,7 @@ async function DashboardContent() {
       icon: Ticket,
       iconClass: "bg-purple-50 text-purple-600",
       description: "Sudah diambil petugas",
+      href: `${baseTicketListHref}?status=assigned`,
     },
     {
       label: "Dalam Proses",
@@ -224,6 +248,7 @@ async function DashboardContent() {
       icon: Clock3,
       iconClass: "bg-amber-50 text-amber-600",
       description: "Sedang ditangani",
+      href: `${baseTicketListHref}?status=in_progress`,
     },
     {
       label: "Selesai Ditangani",
@@ -231,6 +256,7 @@ async function DashboardContent() {
       icon: CheckCircle2,
       iconClass: "bg-emerald-50 text-emerald-600",
       description: "Menunggu penutupan",
+      href: `${baseTicketListHref}?status=resolved`,
     },
     {
       label: "Ditutup",
@@ -238,6 +264,7 @@ async function DashboardContent() {
       icon: CheckCircle2,
       iconClass: "bg-slate-100 text-slate-600",
       description: "Tiket telah ditutup",
+      href: `${baseTicketListHref}?status=closed`,
     },
   ];
 
@@ -333,13 +360,14 @@ async function DashboardContent() {
                 const Icon = metric.icon;
 
                 return (
-                  <div
+                  <Link
                     key={metric.label}
-                    className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
+                    href={metric.href}
+                    className="group block rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                   >
                     <div className="flex items-start justify-between">
                       <div>
-                        <p className="text-sm font-medium text-slate-500">
+                        <p className="text-sm font-medium text-slate-500 transition group-hover:text-blue-700">
                           {metric.label}
                         </p>
 
@@ -349,16 +377,26 @@ async function DashboardContent() {
                       </div>
 
                       <div
-                        className={`flex h-11 w-11 items-center justify-center rounded-xl ${metric.iconClass}`}
+                        className={`flex h-11 w-11 items-center justify-center rounded-xl transition group-hover:scale-105 ${metric.iconClass}`}
                       >
                         <Icon size={21} />
                       </div>
                     </div>
 
-                    <p className="mt-3 text-xs text-slate-400">
-                      {metric.description}
-                    </p>
-                  </div>
+                    <div className="mt-3 flex items-center justify-between gap-2 text-xs">
+                      <p className="text-slate-400">
+                        {metric.description}
+                      </p>
+
+                      <span className="inline-flex shrink-0 items-center gap-1 font-medium text-slate-400 transition group-hover:text-blue-600">
+                        Lihat
+                        <ArrowRight
+                          size={13}
+                          className="transition-transform group-hover:translate-x-0.5"
+                        />
+                      </span>
+                    </div>
+                  </Link>
                 );
               })}
             </div>
@@ -379,7 +417,7 @@ async function DashboardContent() {
               </div>
 
               <Link
-                href="/dashboard/tickets"
+                href={baseTicketListHref}
                 className="rounded-lg bg-blue-50 px-4 py-2 text-xs font-semibold text-blue-700 transition hover:bg-blue-100"
               >
                 Lihat Semua Tiket

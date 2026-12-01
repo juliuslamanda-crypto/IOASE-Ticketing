@@ -13,6 +13,9 @@ import { priorityConfig } from "@/lib/ticket-priority";
 
 type Props = {
   tickets: TicketListItem[];
+  initialStatus?: string;
+  title?: string;
+  showCreatorColumn?: boolean;
 };
 
 const statuses: Record<string, { label: string; style: string }> = {
@@ -32,11 +35,25 @@ const statuses: Record<string, { label: string; style: string }> = {
     label: "Selesai Ditangani",
     style: "bg-emerald-50 text-emerald-700",
   },
+  closed: {
+    label: "Ditutup",
+    style: "bg-slate-100 text-slate-600",
+  },
 };
 
-export default function TicketTable({ tickets }: Props) {
+export default function TicketTable({
+  tickets,
+  initialStatus = "all",
+  title = "Daftar Tiket",
+  showCreatorColumn = true,
+}: Props) {
+  const normalizedInitialStatus =
+    initialStatus === "all" || initialStatus in statuses
+      ? initialStatus
+      : "all";
+
   const [search, setSearch] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState(normalizedInitialStatus);
   const [priorityFilter, setPriorityFilter] = useState("all");
   const [handlerFilter, setHandlerFilter] = useState("all");
 
@@ -89,7 +106,7 @@ export default function TicketTable({ tickets }: Props) {
       <div className="flex flex-col gap-4 border-b border-slate-100 p-5 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h2 className="font-bold text-slate-800">
-            Daftar Tiket
+            {title}
           </h2>
           <p className="mt-1 text-xs text-slate-400">
             Menampilkan {filteredTickets.length} dari {tickets.length} tiket
@@ -108,7 +125,11 @@ export default function TicketTable({ tickets }: Props) {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari nomor, perihal, pembuat..."
+              placeholder={
+                showCreatorColumn
+                  ? "Cari nomor, perihal, pembuat..."
+                  : "Cari nomor atau perihal..."
+              }
               className="w-full rounded-xl border border-slate-200 bg-white py-2 pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500"
             />
           </div>
@@ -270,7 +291,9 @@ export default function TicketTable({ tickets }: Props) {
                 <th className="px-5 py-4">Nomor Tiket</th>
                 <th className="px-5 py-4">Perihal</th>
                 <th className="px-5 py-4">Prioritas</th>
-                <th className="px-5 py-4">Pembuat Tiket</th>
+                {showCreatorColumn && (
+                  <th className="px-5 py-4">Pembuat Tiket</th>
+                )}
                 <th className="px-5 py-4">Petugas Penanganan</th>
                 <th className="px-5 py-4">Status</th>
                 <th className="px-5 py-4">Tanggal</th>
@@ -316,9 +339,11 @@ export default function TicketTable({ tickets }: Props) {
                       )}
                     </td>
 
-                    <td className="whitespace-nowrap px-5 py-4 text-slate-600">
-                      {ticket.creator_name}
-                    </td>
+                    {showCreatorColumn && (
+                      <td className="whitespace-nowrap px-5 py-4 text-slate-600">
+                        {ticket.creator_name}
+                      </td>
+                    )}
 
                     <td className="whitespace-nowrap px-5 py-4 text-slate-600">
                       {ticket.handler_name ?? (

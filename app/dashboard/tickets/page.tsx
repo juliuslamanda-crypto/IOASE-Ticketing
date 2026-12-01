@@ -16,16 +16,30 @@ function Loading() {
   );
 }
 
-export default function TicketsPage() {
+export default function TicketsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   return (
     <Suspense fallback={<Loading />}>
-      <TicketsContent />
+      <TicketsContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function TicketsContent() {
+async function TicketsContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   await connection();
+
+  const resolvedSearchParams = await searchParams;
+  const initialStatus =
+    typeof resolvedSearchParams?.status === "string"
+      ? resolvedSearchParams.status
+      : "all";
 
   const supabase = await createClient();
 
@@ -200,7 +214,11 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
             </p>
           </div>
 
-          <TicketTable tickets={tickets} />
+          <TicketTable
+            key={initialStatus}
+            tickets={tickets}
+            initialStatus={initialStatus}
+          />
 
           <footer className="pt-3 text-center text-xs text-slate-400">
             © 2026 PT Informatics OASE · Ticketing System

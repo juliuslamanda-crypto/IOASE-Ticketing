@@ -5,41 +5,9 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, Ticket } from "lucide-react";
-import { parseTicketPriority, priorityConfig } from "@/lib/ticket-priority";
-
-const statusConfig: Record<
-  string,
-  { label: string; className: string }
-> = {
-  new: {
-    label: "Baru",
-    className: "bg-blue-50 text-blue-700",
-  },
-  assigned: {
-    label: "Sudah Diambil",
-    className: "bg-purple-50 text-purple-700",
-  },
-  in_progress: {
-    label: "Dalam Proses",
-    className: "bg-amber-50 text-amber-700",
-  },
-  resolved: {
-    label: "Selesai Ditangani",
-    className: "bg-emerald-50 text-emerald-700",
-  },
-  closed: {
-    label: "Ditutup",
-    className: "bg-slate-100 text-slate-600",
-  },
-};
-
-function formatDate(value: string) {
-  return new Intl.DateTimeFormat("id-ID", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Asia/Jakarta",
-  }).format(new Date(value));
-}
+import { parseTicketPriority } from "@/lib/ticket-priority";
+import TicketTable from "../tickets/ticket-table";
+import type { TicketListItem } from "../tickets/types";
 
 function Loading() {
   return (
@@ -49,16 +17,30 @@ function Loading() {
   );
 }
 
-export default function MyTicketsPage() {
+export default function MyTicketsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   return (
     <Suspense fallback={<Loading />}>
-      <MyTicketsContent />
+      <MyTicketsContent searchParams={searchParams} />
     </Suspense>
   );
 }
 
-async function MyTicketsContent() {
+async function MyTicketsContent({
+  searchParams,
+}: {
+  searchParams: Promise<{ status?: string }>;
+}) {
   await connection();
+
+  const resolvedSearchParams = await searchParams;
+  const initialStatus =
+    typeof resolvedSearchParams?.status === "string"
+      ? resolvedSearchParams.status
+      : "all";
 
   const supabase = await createClient();
 
@@ -139,6 +121,27 @@ async function MyTicketsContent() {
     }
   }
 
+  const mappedTickets: TicketListItem[] = ticketList.map((ticket) => {
+    const { priority } = parseTicketPriority(
+      (ticket as unknown as { priority?: string }).priority,
+      ticket.description
+    );
+
+    return {
+      id: ticket.id,
+      ticket_number: ticket.ticket_number,
+      subject: ticket.subject,
+      status: ticket.status,
+      creator_name: "Saya",
+      handler_name: ticket.current_helpdesk_id
+        ? handlerMap.get(ticket.current_helpdesk_id) ?? "-"
+        : null,
+      created_at: ticket.created_at,
+      queue_position: queuePositionMap.get(ticket.id) ?? null,
+      priority,
+    };
+  });
+
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6 lg:px-9">
       <div className="mx-auto max-w-7xl">
@@ -162,17 +165,17 @@ async function MyTicketsContent() {
           </p>
         </div>
 
-        <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-6 py-5">
-            <h2 className="font-bold text-slate-800">
-              Riwayat Tiket
-            </h2>
-            <p className="mt-1 text-xs text-slate-400">
-              Total {ticketList.length} tiket
-            </p>
-          </div>
+        {ticketList.length === 0 ? (
+          <section className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-6 py-5">
+              <h2 className="font-bold text-slate-800">
+                Riwayat Tiket
+              </h2>
+              <p className="mt-1 text-xs text-slate-400">
+                Total 0 tiket
+              </p>
+            </div>
 
-          {ticketList.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <Ticket
                 size={42}
@@ -191,114 +194,16 @@ async function MyTicketsContent() {
                 Buat Tiket
               </Link>
             </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[850px] text-left text-sm">
-                <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
-                  <tr>
-                    <th className="px-6 py-4 font-semibold">
-                      Nomor Tiket
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Perihal
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Prioritas
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Petugas Penanganan
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Status
-                    </th>
-                    <th className="px-6 py-4 font-semibold">
-                      Tanggal
-                    </th>
-                  </tr>
-                </thead>
-
-                <tbody className="divide-y divide-slate-100">
-                  {ticketList.map((ticket) => {
-                    const status =
-                      statusConfig[ticket.status] ??
-                      statusConfig.new;
-
-                    return (
-                      <tr
-                        key={ticket.id}
-                        className="transition hover:bg-slate-50"
-                      >
-                        <td className="whitespace-nowrap px-6 py-4 font-semibold">
-                          <Link
-                            href={`/dashboard/tickets/${ticket.id}`}
-                            className="text-blue-700 hover:text-blue-900 hover:underline"
-                          >
-                            {ticket.ticket_number}
-                          </Link>
-                        </td>
-
-                        <td className="max-w-[220px] px-6 py-4">
-                          <p className="truncate font-medium text-slate-700">
-                            {ticket.subject}
-                          </p>
-                        </td>
-
-                        <td className="whitespace-nowrap px-6 py-4">
-                          {(() => {
-                            const { priority } = parseTicketPriority(
-                              (ticket as unknown as { priority?: string }).priority,
-                              ticket.description
-                            );
-                            return (
-                              <span
-                                className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                                  priorityConfig[priority].badgeClass
-                                }`}
-                              >
-                                <span
-                                  className={`h-1.5 w-1.5 rounded-full ${
-                                    priorityConfig[priority].dotClass
-                                  }`}
-                                />
-                                {priorityConfig[priority].label}
-                              </span>
-                            );
-                          })()}
-                        </td>
-
-                        <td className="whitespace-nowrap px-6 py-4 text-slate-600">
-                          {ticket.current_helpdesk_id
-                            ? handlerMap.get(ticket.current_helpdesk_id) ?? "-"
-                            : "Belum diambil"}
-                        </td>
-
-                        <td className="whitespace-nowrap px-6 py-4">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span
-                              className={`inline-flex rounded-full px-3 py-1 text-xs font-semibold ${status.className}`}
-                            >
-                              {status.label}
-                            </span>
-
-                            {ticket.status === "new" && queuePositionMap.has(ticket.id) && (
-                              <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 shadow-sm">
-                                Antrean #{queuePositionMap.get(ticket.id)}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="whitespace-nowrap px-6 py-4 text-xs text-slate-500">
-                          {formatDate(ticket.created_at)}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </section>
+          </section>
+        ) : (
+          <TicketTable
+            key={initialStatus}
+            tickets={mappedTickets}
+            initialStatus={initialStatus}
+            title="Riwayat Tiket"
+            showCreatorColumn={false}
+          />
+        )}
       </div>
     </main>
   );
