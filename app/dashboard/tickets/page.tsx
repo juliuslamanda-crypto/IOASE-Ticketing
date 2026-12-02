@@ -63,10 +63,10 @@ async function TicketsContent({
     redirect("/dashboard");
   }
 
-   // Super Admin dan Direktur boleh memantau Daftar Tiket.
-const canMonitorTickets = ["super_admin", "direktur"].includes(
-  profile.role
-);
+  // Super Admin dan Direktur boleh memantau Daftar Tiket.
+  const canMonitorTickets = ["super_admin", "direktur"].includes(
+    profile.role
+  );
 
   // Periksa apakah pengguna merupakan Manager atau Staff divisi Teknik.
   let isTechnicalEmployee = false;
@@ -84,13 +84,13 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
     isTechnicalEmployee =
       division?.is_active === true &&
       division.division_name ===
-        "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
+      "Teknik Pemeliharaan Sistem Aplikasi & Jaringan";
   }
 
   // Tolak akses selain Super Admin dan pegawai divisi Teknik.
   if (!canMonitorTickets && !isTechnicalEmployee) {
-  redirect("/dashboard");
-}
+    redirect("/dashboard");
+  }
 
   const { data: ticketData, error: ticketError } = await supabase
     .from("tickets")
@@ -214,11 +214,7 @@ const canMonitorTickets = ["super_admin", "direktur"].includes(
             </p>
           </div>
 
-          <TicketTable
-            key={initialStatus}
-            tickets={tickets}
-            initialStatus={initialStatus}
-          />
+          <TicketTable tickets={tickets} initialStatus={initialStatus} />
 
           <footer className="pt-3 text-center text-xs text-slate-400">
             © 2026 PT Informatics OASE · Ticketing System

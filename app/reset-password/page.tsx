@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
+import { clearMustChangePasswordAfterResetAction } from "./actions";
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
@@ -52,6 +53,9 @@ export default function ResetPasswordPage() {
       if (error) {
         throw new Error(error.message);
       }
+
+      // Nonaktifkan kewajiban ganti password karena user baru saja membuat password baru
+      await clearMustChangePasswordAfterResetAction();
 
       setSuccessMessage("Password berhasil diperbarui.");
 
