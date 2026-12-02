@@ -224,7 +224,7 @@ async function DashboardContent() {
       icon: ClipboardList,
       iconClass: "bg-blue-50 text-blue-600",
       description: "Seluruh tiket yang dapat diakses",
-      href: baseTicketListHref,
+      href: "/dashboard/status/all",
     },
     {
       label: "Tiket Baru",
@@ -232,7 +232,7 @@ async function DashboardContent() {
       icon: CircleAlert,
       iconClass: "bg-sky-50 text-sky-600",
       description: "Menunggu diambil",
-      href: `${baseTicketListHref}?status=new`,
+      href: "/dashboard/status/new",
     },
     {
       label: "Ditugaskan",
@@ -240,7 +240,7 @@ async function DashboardContent() {
       icon: Ticket,
       iconClass: "bg-purple-50 text-purple-600",
       description: "Sudah diambil petugas",
-      href: `${baseTicketListHref}?status=assigned`,
+      href: "/dashboard/status/assigned",
     },
     {
       label: "Dalam Proses",
@@ -248,7 +248,7 @@ async function DashboardContent() {
       icon: Clock3,
       iconClass: "bg-amber-50 text-amber-600",
       description: "Sedang ditangani",
-      href: `${baseTicketListHref}?status=in_progress`,
+      href: "/dashboard/status/in_progress",
     },
     {
       label: "Selesai Ditangani",
@@ -256,7 +256,7 @@ async function DashboardContent() {
       icon: CheckCircle2,
       iconClass: "bg-emerald-50 text-emerald-600",
       description: "Menunggu penutupan",
-      href: `${baseTicketListHref}?status=resolved`,
+      href: "/dashboard/status/resolved",
     },
     {
       label: "Ditutup",
@@ -264,7 +264,7 @@ async function DashboardContent() {
       icon: CheckCircle2,
       iconClass: "bg-slate-100 text-slate-600",
       description: "Tiket telah ditutup",
-      href: `${baseTicketListHref}?status=closed`,
+      href: "/dashboard/status/closed",
     },
   ];
 

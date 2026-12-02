@@ -1,6 +1,7 @@
 
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -12,9 +13,11 @@ import {
   Users,
   UserRound,
   LogOut,
+  ChevronDown,
 } from "lucide-react";
 
 import { signOutAction } from "./actions";
+import { WIDGET_STATUS_LIST } from "@/lib/ticket-status-pages";
 
 type DashboardSidebarProps = {
   role: string;
@@ -86,6 +89,20 @@ export default function DashboardSidebar({
   avatarUrl,
 }: DashboardSidebarProps) {
   const pathname = usePathname();
+  const isMyTicketsSection =
+    pathname === "/dashboard/my-tickets" ||
+    pathname.startsWith("/dashboard/my-tickets/") ||
+    pathname.startsWith("/dashboard/status/");
+
+  const [dropdownOverride, setDropdownOverride] = useState<{
+    pathname: string;
+    open: boolean;
+  } | null>(null);
+
+  const isMyTicketsDropdownOpen =
+    dropdownOverride?.pathname === pathname
+      ? dropdownOverride.open
+      : isMyTicketsSection;
 
   const isTechnicalDivision =
     divisionName ===
@@ -134,19 +151,76 @@ export default function DashboardSidebar({
         </p>
       </div>
 
-      <div className="px-4 py-5">
+      <div className="flex-1 overflow-y-auto px-4 py-5">
         <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-wider text-slate-400">
           Menu Utama
         </p>
 
         <nav className="space-y-1">
           {navigation.map((item) => {
+            const Icon = item.icon;
+
+            if (item.href === "/dashboard/my-tickets") {
+              return (
+                <div key={item.href} className="space-y-1">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDropdownOverride({
+                        pathname,
+                        open: !isMyTicketsDropdownOpen,
+                      })
+                    }
+                    aria-expanded={isMyTicketsDropdownOpen}
+                    className={`flex w-full items-center justify-between rounded-lg px-3 py-3 text-sm font-medium transition ${
+                      isMyTicketsSection
+                        ? "bg-blue-50 text-blue-700"
+                        : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                    }`}
+                  >
+                    <span className="flex items-center gap-3">
+                      <Icon size={18} />
+                      {item.label}
+                    </span>
+
+                    <ChevronDown
+                      size={16}
+                      className={`transition-transform duration-200 ${
+                        isMyTicketsDropdownOpen ? "rotate-180" : ""
+                      }`}
+                    />
+                  </button>
+
+                  {isMyTicketsDropdownOpen && (
+                    <div className="ml-5 space-y-1 border-l border-slate-200 pl-3">
+                      {WIDGET_STATUS_LIST.map((statusItem) => {
+                        const targetHref = `/dashboard/status/${statusItem.slug}`;
+                        const subActive = pathname === targetHref;
+
+                        return (
+                          <Link
+                            key={statusItem.slug}
+                            href={targetHref}
+                            className={`block rounded-lg px-3 py-2 text-xs font-medium transition ${
+                              subActive
+                                ? "bg-blue-50 font-semibold text-blue-700"
+                                : "text-slate-600 hover:bg-slate-50 hover:text-blue-700"
+                            }`}
+                          >
+                            {statusItem.widgetLabel}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
+
             const active =
               pathname === item.href ||
               (item.href !== "/dashboard" &&
                 pathname.startsWith(`${item.href}/`));
-
-            const Icon = item.icon;
 
             return (
               <Link

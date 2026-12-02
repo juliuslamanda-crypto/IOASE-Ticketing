@@ -16,6 +16,7 @@ type Props = {
   initialStatus?: string;
   title?: string;
   showCreatorColumn?: boolean;
+  showStatusFilter?: boolean;
 };
 
 const statuses: Record<string, { label: string; style: string }> = {
@@ -46,6 +47,7 @@ export default function TicketTable({
   initialStatus = "all",
   title = "Daftar Tiket",
   showCreatorColumn = true,
+  showStatusFilter = true,
 }: Props) {
   const normalizedInitialStatus =
     initialStatus === "all" || initialStatus in statuses
@@ -86,8 +88,8 @@ export default function TicketTable({
         handlerFilter === "all"
           ? true
           : handlerFilter === "unassigned"
-          ? !ticket.handler_name
-          : ticket.handler_name === handlerFilter;
+            ? !ticket.handler_name
+            : ticket.handler_name === handlerFilter;
 
       return matchesSearch && matchesStatus && matchesPriority && matchesHandler;
     });
@@ -135,40 +137,42 @@ export default function TicketTable({
           </div>
 
           {/* STATUS FILTER */}
-          <div className="relative">
-            <SlidersHorizontal
-              size={14}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
-            />
+          {showStatusFilter && (
+            <div className="relative">
+              <SlidersHorizontal
+                size={14}
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"
+              />
 
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              style={{
-                color: "#1e293b",
-                backgroundColor: "#ffffff",
-                colorScheme: "light",
-              }}
-              className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-medium !text-slate-800 outline-none focus:border-blue-500 sm:w-36"
-            >
-              <option
-                value="all"
-                style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value)}
+                style={{
+                  color: "#1e293b",
+                  backgroundColor: "#ffffff",
+                  colorScheme: "light",
+                }}
+                className="w-full appearance-none rounded-xl border border-slate-200 bg-white py-2 pl-8 pr-7 text-xs font-medium !text-slate-800 outline-none focus:border-blue-500 sm:w-36"
               >
-                Semua Status
-              </option>
-
-              {Object.entries(statuses).map(([value, item]) => (
                 <option
-                  key={value}
-                  value={value}
+                  value="all"
                   style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
                 >
-                  {item.label}
+                  Semua Status
                 </option>
-              ))}
-            </select>
-          </div>
+
+                {Object.entries(statuses).map(([value, item]) => (
+                  <option
+                    key={value}
+                    value={value}
+                    style={{ color: "#1e293b", backgroundColor: "#ffffff" }}
+                  >
+                    {item.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
 
           {/* PRIORITY FILTER */}
           <div className="relative">
@@ -254,11 +258,14 @@ export default function TicketTable({
           )}
 
           {/* RESET FILTER BUTTON (JIKA ADA FILTER AKTIF) */}
-          {(statusFilter !== "all" || priorityFilter !== "all" || handlerFilter !== "all" || search) && (
+          {((showStatusFilter && statusFilter !== "all") ||
+            priorityFilter !== "all" ||
+            handlerFilter !== "all" ||
+            search) && (
             <button
               onClick={() => {
                 setSearch("");
-                setStatusFilter("all");
+                setStatusFilter(showStatusFilter ? "all" : normalizedInitialStatus);
                 setPriorityFilter("all");
                 setHandlerFilter("all");
               }}
@@ -325,14 +332,12 @@ export default function TicketTable({
                     <td className="whitespace-nowrap px-5 py-4">
                       {ticket.priority && (
                         <span
-                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                            priorityConfig[ticket.priority].badgeClass
-                          }`}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${priorityConfig[ticket.priority].badgeClass
+                            }`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              priorityConfig[ticket.priority].dotClass
-                            }`}
+                            className={`h-1.5 w-1.5 rounded-full ${priorityConfig[ticket.priority].dotClass
+                              }`}
                           />
                           {priorityConfig[ticket.priority].label}
                         </span>
