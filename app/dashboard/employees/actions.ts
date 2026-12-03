@@ -427,3 +427,90 @@ export async function updateEmployeeAction(
   }
 }
 
+export async function resetEmployeePasswordAction(
+  employeeId: string,
+  newPassword: string,
+  requireChangeOnLogin: boolean
+): Promise<EmployeeActionResult> {
+  try {
+    const supabase = await createClient();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return { success: false, message: "Sesi login tidak ditemukan." };
+    }
+
+    const { data: currentProfile, error: profileError } = await supabase
+      .from("profiles")
+      .select("role, is_active")
+      .eq("id", user.id)
+      .maybeSingle();
+
+    if (
+      profileError ||
+      !currentProfile ||
+      !currentProfile.is_active ||
+      currentProfile.role !== "super_admin"
+    ) {
+      return {
+        success: false,
+        message:
+          "Kamu tidak memiliki akses untuk mengganti password pegawai.",
+      };
+    }
+
+    if (!newPassword || newPassword.length < 8) {
+      return {
+        success: false,
+        message: "Password baru minimal 8 karakter.",
+      };
+    }
+
+    if (newPassword.length > 128) {
+      return {
+        success: false,
+        message: "Password maksimal 128 karakter.",
+      };
+    }
+
+    const admin = createAdminClient();
+
+    const { error: authUpdateError } =
+      await admin.auth.admin.updateUserById(employeeId, {
+        password: newPassword,
+      });
+
+    if (authUpdateError) {
+      return {
+        success: false,
+        message: `Gagal memperbarui password: ${authUpdateError.message}`,
+      };
+    }
+
+    const { error: profileUpdateError } = await admin
+      .from("profiles")
+      .update({ must_change_password: requireChangeOnLogin })
+      .eq("id", employeeId);
+
+    if (profileUpdateError) {
+      return {
+        success: false,
+        message: `Password sudah diubah, namun gagal memperbarui status wajib ganti password: ${profileUpdateError.message}`,
+      };
+    }
+
+    return {
+      success: true,
+      message: "Password pegawai berhasil diperbarui.",
+    };
+  } catch (error) {
+    console.error("Reset employee password error:", error);
+    return {
+      success: false,
+      message: "Terjadi kesalahan saat memperbarui password pegawai.",
+    };
+  }
+}
+

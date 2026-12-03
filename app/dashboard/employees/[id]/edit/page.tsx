@@ -7,6 +7,7 @@ import { ArrowLeft } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import EditEmployeeForm from "./edit-employee-form";
+import ResetEmployeePasswordCard from "./reset-password-card";
 
 function Loading() {
   return (
@@ -124,6 +125,11 @@ async function EditEmployeeContent({
             isActive: targetProfile.is_active,
           }}
           divisions={divisions ?? []}
+        />
+
+        <ResetEmployeePasswordCard
+          employeeId={targetProfile.id}
+          employeeName={targetProfile.full_name}
         />
       </section>
     </div>
