@@ -3,6 +3,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { validatePasswordStrength } from "@/lib/password-validation";
 import { randomBytes } from "crypto";
 
 type CreateEmployeeResult = {
@@ -497,17 +498,11 @@ export async function resetEmployeePasswordAction(
       };
     }
 
-    if (!newPassword || newPassword.length < 8) {
+    const passwordValidationError = validatePasswordStrength(newPassword);
+    if (passwordValidationError) {
       return {
         success: false,
-        message: "Password baru minimal 8 karakter.",
-      };
-    }
-
-    if (newPassword.length > 128) {
-      return {
-        success: false,
-        message: "Password maksimal 128 karakter.",
+        message: passwordValidationError,
       };
     }
 

@@ -24,6 +24,10 @@ import {
   updateProfileAction,
   uploadAvatarAction,
 } from "./actions";
+import {
+  PASSWORD_REQUIREMENTS_TEXT,
+  validatePasswordStrength,
+} from "@/lib/password-validation";
 
 export type ProfileFormData = {
   fullName: string;
@@ -288,10 +292,11 @@ export default function ProfileForm({ profile }: { profile: ProfileFormData }) {
     event.preventDefault();
     setPasswordBanner(null);
 
-    if (newPassword.length < 8) {
+    const passwordError = validatePasswordStrength(newPassword);
+    if (passwordError) {
       setPasswordBanner({
         type: "error",
-        message: "Password baru minimal 8 karakter.",
+        message: passwordError,
       });
       return;
     }
@@ -640,6 +645,10 @@ export default function ProfileForm({ profile }: { profile: ProfileFormData }) {
               minLength={8}
             />
           </div>
+
+          <p className="text-xs text-slate-400">
+            {PASSWORD_REQUIREMENTS_TEXT}
+          </p>
 
           <div className="flex justify-end border-t border-slate-100 pt-4">
             <button

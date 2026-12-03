@@ -3,6 +3,10 @@
 import { useState, type FormEvent } from "react";
 import { KeyRound, RefreshCw, Copy, Check } from "lucide-react";
 import { resetEmployeePasswordAction } from "../../actions";
+import {
+  PASSWORD_REQUIREMENTS_TEXT,
+  validatePasswordStrength,
+} from "@/lib/password-validation";
 
 type Props = {
   employeeId: string;
@@ -10,15 +14,32 @@ type Props = {
 };
 
 function generateRandomPassword(length = 12): string {
-  const chars =
-    "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
-  let result = "";
+  const upper = "ABCDEFGHJKLMNPQRSTUVWXYZ";
+  const lower = "abcdefghijkmnopqrstuvwxyz";
+  const digits = "23456789";
+  const symbols = "!@#$%";
+  const all = upper + lower + digits + symbols;
+
   const array = new Uint32Array(length);
   crypto.getRandomValues(array);
-  for (let i = 0; i < length; i++) {
-    result += chars[array[i] % chars.length];
+
+  const chars = [
+    upper[array[0] % upper.length],
+    lower[array[1] % lower.length],
+    digits[array[2] % digits.length],
+    symbols[array[3] % symbols.length],
+  ];
+
+  for (let i = 4; i < length; i++) {
+    chars.push(all[array[i] % all.length]);
   }
-  return result;
+
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = array[i] % (i + 1);
+    [chars[i], chars[j]] = [chars[j], chars[i]];
+  }
+
+  return chars.join("");
 }
 
 export default function ResetEmployeePasswordCard({
@@ -60,8 +81,9 @@ export default function ResetEmployeePasswordCard({
     setError("");
     setSuccess("");
 
-    if (newPassword.length < 8) {
-      setError("Password baru minimal 8 karakter.");
+    const passwordError = validatePasswordStrength(newPassword);
+    if (passwordError) {
+      setError(passwordError);
       return;
     }
 
@@ -209,6 +231,10 @@ export default function ResetEmployeePasswordCard({
           />
         </div>
       </div>
+
+      <p className="text-xs text-slate-400">
+        {PASSWORD_REQUIREMENTS_TEXT}
+      </p>
 
       <label className="flex cursor-pointer items-center gap-2.5 text-xs text-slate-600">
         <input

@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { validatePasswordStrength } from "@/lib/password-validation";
 
 const AVATAR_BUCKET = "avatars";
 const MAX_AVATAR_BYTES = 2 * 1024 * 1024; // 2 MB
@@ -329,17 +330,11 @@ export async function updateOwnPasswordAction(
       };
     }
 
-    if (newPassword.length < 8) {
+    const passwordError = validatePasswordStrength(newPassword);
+    if (passwordError) {
       return {
         success: false,
-        message: "Password baru minimal 8 karakter.",
-      };
-    }
-
-    if (newPassword.length > 128) {
-      return {
-        success: false,
-        message: "Password baru maksimal 128 karakter.",
+        message: passwordError,
       };
     }
 

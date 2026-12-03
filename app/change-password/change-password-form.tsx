@@ -10,6 +10,7 @@ import {
   ShieldCheck,
 } from "lucide-react";
 import { changePasswordAction } from "./actions";
+import { validatePasswordStrength } from "@/lib/password-validation";
 
 type Props = {
   fullName: string;
@@ -33,8 +34,9 @@ export default function ChangePasswordForm({ fullName }: Props) {
 
     setErrorMessage("");
 
-    if (newPassword.length < 8) {
-      setErrorMessage("Password baru minimal 8 karakter.");
+    const passwordError = validatePasswordStrength(newPassword);
+    if (passwordError) {
+      setErrorMessage(passwordError);
       return;
     }
 

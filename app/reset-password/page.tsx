@@ -6,6 +6,10 @@ import Link from "next/link";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import { clearMustChangePasswordAfterResetAction } from "./actions";
+import {
+  PASSWORD_REQUIREMENTS_TEXT,
+  validatePasswordStrength,
+} from "@/lib/password-validation";
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState("");
@@ -22,8 +26,9 @@ export default function ResetPasswordPage() {
     setErrorMessage("");
     setSuccessMessage("");
 
-    if (password.length < 8) {
-      setErrorMessage("Password minimal harus 8 karakter.");
+    const passwordError = validatePasswordStrength(password);
+    if (passwordError) {
+      setErrorMessage(passwordError);
       return;
     }
 
@@ -87,7 +92,7 @@ export default function ResetPasswordPage() {
         </h2>
 
         <p className="mt-3 text-sm leading-6 text-slate-500">
-          Silakan buat password baru untuk akun Anda.
+          {PASSWORD_REQUIREMENTS_TEXT}
         </p>
 
         <form onSubmit={handleSubmit} className="mt-8 space-y-5">
