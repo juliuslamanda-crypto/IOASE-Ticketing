@@ -315,6 +315,7 @@ export async function updateEmployeeAction(
     }
 
     const fullName = String(formData.get("full_name") ?? "").trim();
+    const email = String(formData.get("email") ?? "").trim().toLowerCase();
     const role = String(formData.get("role") ?? "");
     const selectedDivisionId = String(
       formData.get("division_id") ?? ""
@@ -325,10 +326,17 @@ export async function updateEmployeeAction(
     const position = String(formData.get("position") ?? "").trim();
     const address = String(formData.get("address") ?? "").trim();
 
-    if (!fullName || !role) {
+    if (!fullName || !email || !role) {
       return {
         success: false,
-        message: "Nama dan peran wajib diisi.",
+        message: "Nama, email, dan peran wajib diisi.",
+      };
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return {
+        success: false,
+        message: "Format email tidak valid.",
       };
     }
 
@@ -340,6 +348,34 @@ export async function updateEmployeeAction(
     }
 
     const admin = createAdminClient();
+
+    // Periksa dan perbarui email di Supabase Auth jika berubah
+    const { data: targetAuthUser, error: targetAuthError } =
+      await admin.auth.admin.getUserById(employeeId);
+
+    if (targetAuthError || !targetAuthUser.user) {
+      return {
+        success: false,
+        message: "Akun autentikasi pegawai tidak ditemukan.",
+      };
+    }
+
+    const currentEmail = (targetAuthUser.user.email ?? "").toLowerCase();
+    if (email !== currentEmail) {
+      const { error: updateEmailError } =
+        await admin.auth.admin.updateUserById(employeeId, {
+          email,
+          email_confirm: true,
+        });
+
+      if (updateEmailError) {
+        return {
+          success: false,
+          message: `Gagal memperbarui email pegawai: ${updateEmailError.message}`,
+        };
+      }
+    }
+
     let divisionId: string | null = null;
 
     if (role === "direktur") {

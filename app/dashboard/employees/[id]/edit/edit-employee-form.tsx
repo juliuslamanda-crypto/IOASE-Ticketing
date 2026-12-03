@@ -93,16 +93,18 @@ export default function EditEmployeeForm({ employee, divisions }: Props) {
       <div className="grid gap-5 sm:grid-cols-2">
         <div className="sm:col-span-2">
           <label className="mb-2 block text-sm font-medium text-slate-700">
-            Email Akun
+            Email Akun *
           </label>
           <input
+            name="email"
             type="email"
-            value={employee.email}
-            disabled
-            className="w-full rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-500 cursor-not-allowed outline-none"
+            defaultValue={employee.email}
+            required
+            placeholder="nama@ioase.com"
+            className="w-full rounded-lg border border-slate-300 bg-white px-4 py-3 text-sm text-slate-800 placeholder:text-slate-400 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
           />
           <p className="mt-1 text-xs text-slate-400">
-            Email terikat pada akun login dan tidak dapat diubah di sini.
+            Email digunakan pegawai untuk login dan menerima tautan reset password.
           </p>
         </div>
 
