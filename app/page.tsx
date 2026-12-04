@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 
 export default function Home() {
   const [email, setEmail] = useState("");
@@ -64,14 +65,14 @@ export default function Home() {
       };
 
       // Memeriksa apakah pengguna wajib mengganti password
-if (profile.must_change_password) {
-  router.replace("/change-password");
-} else {
-  router.replace("/dashboard");
-}
+      if (profile.must_change_password) {
+        router.replace("/change-password");
+      } else {
+        router.replace("/dashboard");
+      }
 
-router.refresh();
-return;
+      router.refresh();
+      return;
     } catch (error: unknown) {
       setErrorMessage(
         error instanceof Error
@@ -93,8 +94,14 @@ return;
 
         <div className="relative z-10">
           <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-xl font-bold text-[#102C46]">
-              O
+            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm">
+              <Image
+                src="/images/logo-icon.png"
+                alt="Logo OASE Ticketing"
+                width={38}
+                height={38}
+                className="h-full w-full object-contain"
+              />
             </div>
             <div>
               <h1 className="text-xl font-bold tracking-wide">OASE</h1>
@@ -142,13 +149,22 @@ return;
       <section className="flex min-h-screen items-center justify-center px-6 py-12">
         <div className="w-full max-w-md">
 
-          <div className="mb-9 lg:hidden">
-            <h1 className="text-3xl font-bold text-[#102C46]">
-              OASE
-            </h1>
-            <p className="text-xs tracking-[0.25em] text-slate-500">
-              TICKETING SYSTEM
-            </p>
+          <div className="mb-9 flex items-center gap-3 lg:hidden">
+            <Image
+              src="/images/logo-icon.png"
+              alt="Logo OASE Ticketing"
+              width={40}
+              height={40}
+              className="h-10 w-10 rounded-xl object-contain"
+            />
+            <div>
+              <h1 className="text-2xl font-bold text-[#102C46]">
+                OASE
+              </h1>
+              <p className="text-xs tracking-[0.25em] text-slate-500">
+                TICKETING SYSTEM
+              </p>
+            </div>
           </div>
 
           <div className="rounded-3xl border border-slate-200 bg-white p-8 shadow-xl shadow-slate-200/60 sm:p-10">
@@ -163,7 +179,7 @@ return;
               </h2>
 
               <p className="mt-3 text-sm leading-6 text-slate-500">
-                Gunakan email kantor (@ioase.com) dan password Anda untuk
+                Gunakan email dan password Anda untuk
                 mengakses sistem.
               </p>
             </div>
@@ -175,7 +191,7 @@ return;
                   htmlFor="email"
                   className="mb-2 block text-sm font-semibold text-slate-700"
                 >
-                  Email Kantor
+                  Email
                 </label>
 
                 <input

@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
 import {
   LockKeyhole,
@@ -83,8 +84,14 @@ export default function ChangePasswordForm({ fullName }: Props) {
       <div className="w-full max-w-md">
         {/* LOGO */}
         <div className="mb-7 flex items-center justify-center gap-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-[#102C46] text-xl font-bold text-white">
-            O
+          <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200">
+            <Image
+              src="/images/logo-icon.png"
+              alt="Logo OASE Ticketing"
+              width={38}
+              height={38}
+              className="h-full w-full object-contain"
+            />
           </div>
 
           <div>
