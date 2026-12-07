@@ -11,7 +11,10 @@ import {
 } from "lucide-react";
 
 import { createClient } from "@/lib/supabase/server";
-import { parseTicketPriority } from "@/lib/ticket-priority";
+import {
+  parseTicketPriority,
+  sortTicketsWithUrgentFirst,
+} from "@/lib/ticket-priority";
 import {
   WIDGET_STATUS_MAP,
   isValidWidgetStatusSlug,
@@ -129,16 +132,7 @@ async function StatusTicketsContent({
     ticketQuery = ticketQuery.eq("status", status);
   }
 
-  const [ticketResult, waitingResult] = await Promise.all([
-    ticketQuery,
-    status === "all" || status === "new"
-      ? supabase
-          .from("tickets")
-          .select("id, created_at")
-          .eq("status", "new")
-          .order("created_at", { ascending: true })
-      : Promise.resolve({ data: [] }),
-  ]);
+  const ticketResult = await ticketQuery;
 
   if (ticketResult.error) {
     return (
@@ -196,33 +190,29 @@ async function StatusTicketsContent({
     }
   }
 
-  const queuePositionMap = new Map<string, number>();
-  (waitingResult.data ?? []).forEach((item, index) => {
-    queuePositionMap.set(item.id, index + 1);
-  });
+  const tickets: TicketListItem[] = sortTicketsWithUrgentFirst(
+    rawTickets.map((ticket) => {
+      const { priority } = parseTicketPriority(
+        ticket.priority,
+        ticket.description
+      );
 
-  const tickets: TicketListItem[] = rawTickets.map((ticket) => {
-    const { priority } = parseTicketPriority(
-      ticket.priority,
-      ticket.description
-    );
-
-    return {
-      id: ticket.id,
-      ticket_number: ticket.ticket_number,
-      subject: ticket.subject,
-      status: ticket.status,
-      creator_name: canAccessAllTickets
-        ? profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan"
-        : "Saya",
-      handler_name: ticket.current_helpdesk_id
-        ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
-        : null,
-      created_at: ticket.created_at,
-      queue_position: queuePositionMap.get(ticket.id) ?? null,
-      priority,
-    };
-  });
+      return {
+        id: ticket.id,
+        ticket_number: ticket.ticket_number,
+        subject: ticket.subject,
+        status: ticket.status,
+        creator_name: canAccessAllTickets
+          ? profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan"
+          : "Saya",
+        handler_name: ticket.current_helpdesk_id
+          ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
+          : null,
+        created_at: ticket.created_at,
+        priority,
+      };
+    })
+  );
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6 lg:px-9">

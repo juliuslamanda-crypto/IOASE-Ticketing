@@ -19,6 +19,7 @@ import {
   formatFileSize,
   type TicketAttachmentItem,
 } from "@/lib/ticket-attachments";
+import { uploadTicketAttachmentAction } from "../upload-attachment-action";
 
 const MAX_ATTACHMENTS = 3;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -140,39 +141,23 @@ export default function TicketHandlingPanel({
         throw new Error("Sesi pengguna tidak ditemukan.");
       }
 
-      // Upload file lampiran bukti jika ada
+      // Upload file lampiran bukti jika ada via Server Action
       const uploadedAttachments: TicketAttachmentItem[] = [];
       if (files.length > 0) {
         setUploadStatus("Mengunggah lampiran bukti penanganan...");
 
         for (let i = 0; i < files.length; i++) {
           const file = files[i];
-          const fileExt = file.name.split(".").pop() || "bin";
-          const safeName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-          const filePath = `progress_${user.id}/${Date.now()}_${i}_${safeName}`;
+          const uploadFormData = new FormData();
+          uploadFormData.set("file", file);
+          uploadFormData.set("prefix", "progress");
 
-          const { error: uploadError } = await supabase.storage
-            .from("ticket-attachments")
-            .upload(filePath, file, {
-              cacheControl: "3600",
-              upsert: false,
-            });
-
-          if (uploadError) {
-            console.error("Progress attachment upload error:", uploadError);
-            throw new Error(`Gagal mengunggah file "${file.name}": ${uploadError.message}`);
+          const uploadResult = await uploadTicketAttachmentAction(uploadFormData);
+          if (!uploadResult.success) {
+            throw new Error(uploadResult.message);
           }
 
-          const { data: publicUrlData } = supabase.storage
-            .from("ticket-attachments")
-            .getPublicUrl(filePath);
-
-          uploadedAttachments.push({
-            name: file.name,
-            url: publicUrlData.publicUrl,
-            size: file.size,
-            type: file.type || `application/${fileExt}`,
-          });
+          uploadedAttachments.push(uploadResult.item);
         }
       }
 

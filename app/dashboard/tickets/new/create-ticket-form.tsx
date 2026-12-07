@@ -13,6 +13,7 @@ import {
   formatFileSize,
   type TicketAttachmentItem,
 } from "@/lib/ticket-attachments";
+import { uploadTicketAttachmentAction } from "../upload-attachment-action";
 
 const MAX_ATTACHMENTS = 3;
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
@@ -104,38 +105,22 @@ export default function CreateTicketForm() {
         throw new Error("Pengguna belum login.");
       }
 
-      // 1. Upload lampiran jika ada
+      // 1. Upload lampiran jika ada melalui Server Action
       const uploadedAttachments: TicketAttachmentItem[] = [];
 
       if (files.length > 0) {
         setUploadStatus("Mengunggah lampiran...");
 
         for (const file of files) {
-          const timestamp = Date.now();
-          const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_");
-          const filePath = `${user.id}/${timestamp}_${safeName}`;
+          const uploadFormData = new FormData();
+          uploadFormData.set("file", file);
 
-          const { error: uploadErr } = await supabase.storage
-            .from("ticket-attachments")
-            .upload(filePath, file, {
-              upsert: false,
-            });
-
-          if (uploadErr) {
-            console.error("Upload attachment error:", uploadErr);
-            throw new Error(`Gagal mengunggah lampiran "${file.name}": ${uploadErr.message}`);
+          const uploadResult = await uploadTicketAttachmentAction(uploadFormData);
+          if (!uploadResult.success) {
+            throw new Error(uploadResult.message);
           }
 
-          const { data: publicData } = supabase.storage
-            .from("ticket-attachments")
-            .getPublicUrl(filePath);
-
-          uploadedAttachments.push({
-            name: file.name,
-            url: publicData.publicUrl,
-            size: file.size,
-            type: file.type || "application/octet-stream",
-          });
+          uploadedAttachments.push(uploadResult.item);
         }
       }
 

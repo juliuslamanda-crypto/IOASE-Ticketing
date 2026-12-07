@@ -3,8 +3,7 @@ export type WidgetStatusSlug =
   | "new"
   | "assigned"
   | "in_progress"
-  | "resolved"
-  | "closed";
+  | "resolved";
 
 export type WidgetStatusMeta = {
   slug: WidgetStatusSlug;
@@ -72,24 +71,12 @@ export const WIDGET_STATUS_LIST: WidgetStatusMeta[] = [
     widgetLabel: "Selesai Ditangani",
     pageTitle: "Tiket Selesai Ditangani",
     eyebrow: "Penyelesaian Teknis",
-    widgetDescription: "Menunggu penutupan",
+    widgetDescription: "Penanganan telah selesai",
     pageDescription:
-      "Daftar tiket yang telah selesai ditangani dan menunggu penutupan.",
+      "Daftar tiket yang telah selesai ditangani oleh petugas teknik.",
     iconKey: "check",
     iconClass: "bg-emerald-50 text-emerald-600",
     badgeClass: "bg-emerald-50 text-emerald-700 ring-emerald-200",
-  },
-  {
-    slug: "closed",
-    widgetLabel: "Ditutup",
-    pageTitle: "Tiket Ditutup",
-    eyebrow: "Arsip Selesai",
-    widgetDescription: "Tiket telah ditutup",
-    pageDescription:
-      "Daftar tiket yang telah ditutup dan selesai diproses sepenuhnya.",
-    iconKey: "closed",
-    iconClass: "bg-slate-100 text-slate-600",
-    badgeClass: "bg-slate-100 text-slate-700 ring-slate-200",
   },
 ];
 

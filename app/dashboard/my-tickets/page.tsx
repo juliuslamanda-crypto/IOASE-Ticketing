@@ -5,7 +5,10 @@ import { redirect } from "next/navigation";
 import Link from "next/link";
 import { createClient } from "@/lib/supabase/server";
 import { ArrowLeft, Ticket } from "lucide-react";
-import { parseTicketPriority } from "@/lib/ticket-priority";
+import {
+  parseTicketPriority,
+  sortTicketsWithUrgentFirst,
+} from "@/lib/ticket-priority";
 import TicketTable from "../tickets/ticket-table";
 import type { TicketListItem } from "../tickets/types";
 
@@ -80,20 +83,6 @@ async function MyTicketsContent({
 
   const ticketList = tickets ?? [];
 
-  // Mengambil seluruh tiket berstatus 'new' untuk menghitung posisi antrean secara global
-  const { data: waitingTickets } = await supabase
-    .from("tickets")
-    .select("id, created_at")
-    .eq("status", "new")
-    .order("created_at", { ascending: true });
-
-  const waitingList = waitingTickets ?? [];
-  const queuePositionMap = new Map<string, number>();
-
-  waitingList.forEach((waitingTicket, index) => {
-    queuePositionMap.set(waitingTicket.id, index + 1);
-  });
-
   const handlerIds = [
     ...new Set(
       ticketList
@@ -121,26 +110,27 @@ async function MyTicketsContent({
     }
   }
 
-  const mappedTickets: TicketListItem[] = ticketList.map((ticket) => {
-    const { priority } = parseTicketPriority(
-      (ticket as unknown as { priority?: string }).priority,
-      ticket.description
-    );
+  const mappedTickets: TicketListItem[] = sortTicketsWithUrgentFirst(
+    ticketList.map((ticket) => {
+      const { priority } = parseTicketPriority(
+        (ticket as unknown as { priority?: string }).priority,
+        ticket.description
+      );
 
-    return {
-      id: ticket.id,
-      ticket_number: ticket.ticket_number,
-      subject: ticket.subject,
-      status: ticket.status,
-      creator_name: "Saya",
-      handler_name: ticket.current_helpdesk_id
-        ? handlerMap.get(ticket.current_helpdesk_id) ?? "-"
-        : null,
-      created_at: ticket.created_at,
-      queue_position: queuePositionMap.get(ticket.id) ?? null,
-      priority,
-    };
-  });
+      return {
+        id: ticket.id,
+        ticket_number: ticket.ticket_number,
+        subject: ticket.subject,
+        status: ticket.status,
+        creator_name: "Saya",
+        handler_name: ticket.current_helpdesk_id
+          ? handlerMap.get(ticket.current_helpdesk_id) ?? "-"
+          : null,
+        created_at: ticket.created_at,
+        priority,
+      };
+    })
+  );
 
   return (
     <main className="min-h-screen bg-slate-100 px-4 py-8 sm:px-6 lg:px-9">

@@ -128,7 +128,6 @@ async function DashboardContent() {
     assignedResult,
     progressResult,
     resolvedResult,
-    closedResult,
     ticketsResult,
   ] = await Promise.all([
     supabase
@@ -157,11 +156,6 @@ async function DashboardContent() {
 
     supabase
       .from("tickets")
-      .select("id", { count: "exact", head: true })
-      .eq("status", "closed"),
-
-    supabase
-      .from("tickets")
       .select(
         "id, ticket_number, subject, status, created_by_user_id, current_helpdesk_id, created_at"
       )
@@ -175,7 +169,6 @@ async function DashboardContent() {
     assignedResult.error ||
     progressResult.error ||
     resolvedResult.error ||
-    closedResult.error ||
     ticketsResult.error;
 
   type RecentTicket = {
@@ -255,16 +248,8 @@ async function DashboardContent() {
       value: resolvedResult.count ?? 0,
       icon: CheckCircle2,
       iconClass: "bg-emerald-50 text-emerald-600",
-      description: "Menunggu penutupan",
+      description: "Penanganan telah selesai",
       href: "/dashboard/status/resolved",
-    },
-    {
-      label: "Ditutup",
-      value: closedResult.count ?? 0,
-      icon: CheckCircle2,
-      iconClass: "bg-slate-100 text-slate-600",
-      description: "Tiket telah ditutup",
-      href: "/dashboard/status/closed",
     },
   ];
 

@@ -72,3 +72,19 @@ export function formatTicketDescriptionWithPriority(
   const clean = description.replace(PRIORITY_TAG_REGEX, "").trim();
   return `[${priority.toUpperCase()}]\n${clean}`;
 }
+
+export function sortTicketsWithUrgentFirst<
+  T extends { priority?: TicketPriority; status: string; created_at: string }
+>(tickets: T[]): T[] {
+  return [...tickets].sort((a, b) => {
+    const aUrgentActive =
+      a.priority === "urgent" && a.status !== "resolved" && a.status !== "closed";
+    const bUrgentActive =
+      b.priority === "urgent" && b.status !== "resolved" && b.status !== "closed";
+
+    if (aUrgentActive && !bUrgentActive) return -1;
+    if (!aUrgentActive && bUrgentActive) return 1;
+
+    return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+  });
+}

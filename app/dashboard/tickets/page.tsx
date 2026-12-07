@@ -4,7 +4,10 @@ import { connection } from "next/server";
 import { redirect } from "next/navigation";
 
 import { createClient } from "@/lib/supabase/server";
-import { parseTicketPriority } from "@/lib/ticket-priority";
+import {
+  parseTicketPriority,
+  sortTicketsWithUrgentFirst,
+} from "@/lib/ticket-priority";
 import TicketTable from "./ticket-table";
 import type { TicketListItem } from "./types";
 
@@ -158,36 +161,25 @@ async function TicketsContent({
     }
   }
 
-  // Menghitung posisi antrean untuk tiket berstatus 'new'
-  const { data: waitingTickets } = await supabase
-    .from("tickets")
-    .select("id, created_at")
-    .eq("status", "new")
-    .order("created_at", { ascending: true });
+  const tickets: TicketListItem[] = sortTicketsWithUrgentFirst(
+    rawTickets.map((ticket) => {
+      const { priority } = parseTicketPriority(ticket.priority, ticket.description);
 
-  const queuePositionMap = new Map<string, number>();
-  (waitingTickets ?? []).forEach((item, index) => {
-    queuePositionMap.set(item.id, index + 1);
-  });
-
-  const tickets: TicketListItem[] = rawTickets.map((ticket) => {
-    const { priority } = parseTicketPriority(ticket.priority, ticket.description);
-
-    return {
-      id: ticket.id,
-      ticket_number: ticket.ticket_number,
-      subject: ticket.subject,
-      status: ticket.status,
-      creator_name:
-        profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan",
-      handler_name: ticket.current_helpdesk_id
-        ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
-        : null,
-      created_at: ticket.created_at,
-      queue_position: queuePositionMap.get(ticket.id) ?? null,
-      priority,
-    };
-  });
+      return {
+        id: ticket.id,
+        ticket_number: ticket.ticket_number,
+        subject: ticket.subject,
+        status: ticket.status,
+        creator_name:
+          profileMap.get(ticket.created_by_user_id) ?? "Pegawai tidak ditemukan",
+        handler_name: ticket.current_helpdesk_id
+          ? profileMap.get(ticket.current_helpdesk_id) ?? "Pegawai tidak ditemukan"
+          : null,
+        created_at: ticket.created_at,
+        priority,
+      };
+    })
+  );
 
   return (
     <div className="min-h-screen bg-slate-100">

@@ -36,10 +36,6 @@ const statuses: Record<string, { label: string; style: string }> = {
     label: "Selesai Ditangani",
     style: "bg-emerald-50 text-emerald-700",
   },
-  closed: {
-    label: "Ditutup",
-    style: "bg-slate-100 text-slate-600",
-  },
 };
 
 export default function TicketTable({
@@ -314,8 +310,20 @@ export default function TicketTable({
                   style: "bg-slate-100 text-slate-600",
                 };
 
+                const isUrgentActive =
+                  ticket.priority === "urgent" &&
+                  ticket.status !== "resolved" &&
+                  ticket.status !== "closed";
+
                 return (
-                  <tr key={ticket.id} className="hover:bg-slate-50">
+                  <tr
+                    key={ticket.id}
+                    className={
+                      isUrgentActive
+                        ? "bg-red-50/40 hover:bg-red-50/70"
+                        : "hover:bg-slate-50"
+                    }
+                  >
                     <td className="whitespace-nowrap px-5 py-4 font-semibold text-blue-700">
                       <Link
                         href={`/dashboard/tickets/${ticket.id}`}
@@ -359,19 +367,11 @@ export default function TicketTable({
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span
-                          className={`rounded-full px-3 py-1 text-xs font-semibold ${status.style}`}
-                        >
-                          {status.label}
-                        </span>
-
-                        {ticket.status === "new" && ticket.queue_position && (
-                          <span className="inline-flex items-center rounded-full bg-blue-100 px-2.5 py-0.5 text-xs font-bold text-blue-800 shadow-sm">
-                            Antrean #{ticket.queue_position}
-                          </span>
-                        )}
-                      </div>
+                      <span
+                        className={`rounded-full px-3 py-1 text-xs font-semibold ${status.style}`}
+                      >
+                        {status.label}
+                      </span>
                     </td>
 
                     <td className="whitespace-nowrap px-5 py-4 text-xs text-slate-500">

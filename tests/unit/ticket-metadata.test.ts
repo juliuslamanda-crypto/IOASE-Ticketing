@@ -84,7 +84,8 @@ describe("isValidWidgetStatusSlug", () => {
   it("menerima slug status yang valid dan menolak yang tidak valid", () => {
     assert.equal(isValidWidgetStatusSlug("all"), true);
     assert.equal(isValidWidgetStatusSlug("in_progress"), true);
-    assert.equal(isValidWidgetStatusSlug("closed"), true);
+    assert.equal(isValidWidgetStatusSlug("resolved"), true);
+    assert.equal(isValidWidgetStatusSlug("closed"), false);
     assert.equal(isValidWidgetStatusSlug("unknown_status"), false);
   });
 });
