@@ -70,7 +70,7 @@ async function DashboardAccessGuard({
       : null;
 
   return (
-    <div className="flex min-h-screen bg-slate-100">
+    <div className="flex min-h-screen flex-col bg-slate-100 lg:flex-row">
       <DashboardSidebar
         role={profile.role}
         divisionName={division?.division_name ?? null}
